@@ -12,5 +12,30 @@
 .article-card .article-foot { margin-bottom:1.2rem; }
 .essay-cover { margin: 2rem 0 3rem; }
 .essay-cover img { display:block; width:100%; height:auto; border:1px solid var(--line, #ded8cc); }
+
+/* Article body media: keep imported LinkedIn images within the reading column. */
+.essay-content img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 620px;
+  object-fit: contain;
+  margin: 2.25rem auto;
+  border: 1px solid var(--line);
+}
+.essay-content p:has(> img) {
+  margin: 2.25rem 0;
+}
+.essay-content p > img {
+  margin: 0 auto;
+}
+@media (max-width: 800px) {
+  .essay-content img {
+    max-height: 440px;
+    margin-block: 1.5rem;
+  }
+}
+
 .source-attribution { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line, #ded8cc); color:var(--muted, #777166); font-size:.9rem; }
 .source-attribution a { color:var(--ink, #24231f); text-decoration:underline; text-decoration-color:#b84e2d; text-underline-offset:3px; }
