@@ -20,6 +20,9 @@ const writing = defineCollection({
     featured: z.boolean().default(false),
     status: z.enum(['published', 'draft']).default('published'),
     tags: z.array(z.string()).default([]),
+    cover: z.string().optional(),
+    sourceUrl: z.string().nullable().optional(),
+    sourceImages: z.array(z.string()).default([]),
   }),
 });
 

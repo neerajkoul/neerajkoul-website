@@ -3,3 +3,14 @@
 @media(max-width:540px){.shell{width:calc(100% - 36px)}.header-inner nav{gap:13px}.header-inner nav a{font-size:10px}.wordmark{font-size:22px}.hero{padding-top:65px}.hero h1{font-size:47px}.hero-lede,.page-lede{font-size:15px}.hero-actions{gap:18px;flex-wrap:wrap}.hero-bottomline{bottom:20px}.article-grid,.topic-grid,.case-grid{grid-template-columns:1fr}.article-card{min-height:245px}.topic-card{min-height:190px}.section-heading{margin-bottom:30px}.work-row{gap:12px}.work-main h3{font-size:21px}.manifesto-inner{padding-block:65px}.manifesto{font-size:36px}.page-hero h1{font-size:45px}.about-aside{grid-template-columns:1fr}.about-aside .aside-block:last-child{grid-column:auto}.essay-header h1{font-size:43px}.essay-dek{font-size:16px}.essay-meta{gap:10px}.footer-links{gap:15px}.footer-bottom{gap:10px;flex-wrap:wrap}.filter-row{gap:6px}.filter-chip{font-size:9px}.empty-state{padding:25px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
 .filter-chip{font-family:var(--mono);background:transparent;cursor:pointer}.article-card[hidden]{display:none}
+
+/* Imported LinkedIn archive: quiet editorial covers and reading surfaces */
+.article-card { overflow: hidden; }
+.article-card-cover { display:block; width:100%; aspect-ratio: 2.38 / 1; object-fit:cover; border-bottom:1px solid var(--line, #ded8cc); }
+.article-card .article-meta, .article-card h3, .article-card p, .article-card .article-foot { margin-left: 1.25rem; margin-right:1.25rem; }
+.article-card .article-meta { margin-top:1.1rem; }
+.article-card .article-foot { margin-bottom:1.2rem; }
+.essay-cover { margin: 2rem 0 3rem; }
+.essay-cover img { display:block; width:100%; height:auto; border:1px solid var(--line, #ded8cc); }
+.source-attribution { margin-top:3rem; padding-top:1rem; border-top:1px solid var(--line, #ded8cc); color:var(--muted, #777166); font-size:.9rem; }
+.source-attribution a { color:var(--ink, #24231f); text-decoration:underline; text-decoration-color:#b84e2d; text-underline-offset:3px; }

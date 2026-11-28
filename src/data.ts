@@ -3,7 +3,7 @@ export const site = {
   domain: 'https://neerajkoul.com',
   role: 'Systems Engineer',
   email: '', // Add a public contact address before launch.
-  linkedin: '', // Add the canonical LinkedIn profile URL before launch.
+  linkedin: 'https://www.linkedin.com/in/neerajkoul/',
   github: 'https://github.com/neerajkoul',
   description:
     'Independent writing on systems engineering, distributed systems, infrastructure and performance.',

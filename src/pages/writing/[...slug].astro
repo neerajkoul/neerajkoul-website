@@ -7,12 +7,12 @@ export async function getStaticPaths() {
 }
 const { entry } = Astro.props;
 const { Content } = await render(entry);
-const { title, description, category, pubDate, readingTime } = entry.data;
+const { title, description, category, pubDate, readingTime, cover, sourceUrl } = entry.data;
 ---
 <BaseLayout title={title} description={description}>
   <article class="essay shell">
     <header class="essay-header"><a class="back-link" href="/writing/">← All writing</a><p class="eyebrow">{category}</p><h1>{title}</h1><p class="essay-dek">{description}</p><div class="essay-meta"><span>By Neeraj Koul</span><span>{pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span><span>{readingTime ?? 'Essay'}</span></div></header>
-    <div class="essay-layout"><div class="prose essay-content"><Content /></div><aside class="essay-aside"><p class="eyebrow">IN THIS ESSAY</p><p>Independent notes on systems engineering and the mechanics beneath software.</p><a href="/about/">About the author →</a></aside></div>
+    <div class="essay-cover">{cover && <img src={cover} alt={`Editorial cover for ${title}`} fetchpriority="high" />}</div><div class="essay-layout"><div class="prose essay-content"><Content />{sourceUrl && <p class="source-attribution">Originally published on <a href={sourceUrl} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></p>}</div><aside class="essay-aside"><p class="eyebrow">IN THIS ESSAY</p><p>Independent notes on systems engineering and the mechanics beneath software.</p><a href="/about/">About the author →</a></aside></div>
     <div class="essay-end"><span>END OF ESSAY</span><a href="/writing/">Back to the notebook ↗</a></div>
   </article>
 </BaseLayout>
