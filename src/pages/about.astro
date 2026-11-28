@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SectionHeading from '../components/SectionHeading.astro';
+import { career, site } from '../data';
+---
+<BaseLayout title="About" description="About Neeraj Koul - systems engineer working across virtualisation, distributed systems, infrastructure and AI systems.">
+  <section class="page-hero shell">
+    <p class="eyebrow">ABOUT / THE PERSON BEHIND THE NOTES</p>
+    <h1>Curiosity about the<br /><em>machinery underneath.</em></h1>
+    <p class="page-lede">I am a systems engineer interested in understanding what happens beneath the abstractions we build software on.</p>
+  </section>
+  <section class="section shell about-body">
+    <div class="prose">
+      <p>My work has taken me across virtualisation, operating systems, distributed systems, databases, cloud infrastructure and large-scale internet platforms. More recently, it has extended into AI systems and the infrastructure required to run intelligent applications in production.</p>
+      <p>I studied Computer Science and Engineering at the National Institute of Technology Tiruchirappalli. Since then, I have worked with teams building products and infrastructure at Philips, VmLogix, Citrix, OpenStack, Ibibo / Goibibo and Sarvam.</p>
+      <p>The common thread has been a desire to understand systems deeply enough to know not just how to build them, but why they behave the way they do. I am interested in the uncomfortable details: scheduling, contention, memory, storage, network paths, failure modes, cost and the assumptions hidden inside abstractions.</p>
+      <h2>How I think about engineering</h2>
+      <p>Start with the mechanics. Understand the constraints. Measure the system under realistic conditions. Make trade-offs explicit. Keep the design no more complicated than the problem demands.</p>
+      <p>I have little patience for technology choices justified only by fashion, architecture diagrams that ignore operational reality, or performance claims without a measurement behind them. I am equally happy to change my mind when the evidence says I should.</p>
+      <h2>Why this site exists</h2>
+      <p>To document what I learn, share what I have built, challenge ideas I disagree with and occasionally change my own mind. It is an independent collection of engineering work, technical explorations and observations.</p>
+      <p><strong>Engineering deserves more understanding and less cargo cult.</strong></p>
+    </div>
+    <aside class="about-aside">
+      <div class="aside-block"><p class="eyebrow">EDUCATION</p><h3>NIT Tiruchirappalli</h3><p>Computer Science & Engineering</p></div>
+      <div class="aside-block"><p class="eyebrow">INTERESTS</p><ul><li>Systems design</li><li>Performance and cost</li><li>Operating systems</li><li>Storage and networking</li><li>AI infrastructure</li></ul></div>
+      <div class="aside-block"><p class="eyebrow">ELSEWHERE</p><p><a href="https://github.com/neerajkoul" target="_blank" rel="noreferrer">GitHub ↗</a></p>{site.linkedin && <p><a href={site.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a></p>}</div>
+    </aside>
+  </section>
+  <section class="timeline-section"><div class="shell section"><SectionHeading eyebrow="THE JOURNEY" title="Different layers of the stack." description="A career told through the kinds of systems and problems encountered along the way." /><div class="timeline">{career.map((item, index) => <div class="timeline-item"><span class="timeline-index">0{index + 1}</span><div><h3>{item.company}</h3><p class="timeline-area">{item.area}</p><p>{item.note}</p></div></div>)}</div></div></section>
+</BaseLayout>

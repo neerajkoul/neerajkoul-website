@@ -1,0 +1,74 @@
+---
+import '../styles/global.css';
+import { site } from '../data';
+const { title = site.name, description = site.description, canonical } = Astro.props;
+const pageTitle = title === site.name ? `${site.name} - Systems Engineer` : `${title} - ${site.name}`;
+const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toString();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalURL} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:image" content={`${site.domain}/og-default.svg`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${site.domain}/og-default.svg`} />
+    <title>{pageTitle}</title>
+    <script type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Person',
+      name: 'Neeraj Koul',
+      url: site.domain,
+      jobTitle: 'Systems Engineer',
+      description: site.description,
+      alumniOf: { '@type': 'CollegeOrUniversity', name: 'National Institute of Technology Tiruchirappalli' },
+      sameAs: [site.linkedin, site.github].filter(Boolean),
+    })} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="header-inner shell">
+        <a class="wordmark" href="/" aria-label="Neeraj Koul home">NK<span class="wordmark-dot">.</span></a>
+        <nav aria-label="Main navigation">
+          <a href="/writing/">Writing</a>
+          <a href="/engineering/">Engineering</a>
+          <a href="/about/">About</a>
+          <a href="/contact/">Contact</a>
+        </nav>
+        <a class="header-note" href="/writing/">Independent notes <span>↗</span></a>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="shell footer-inner">
+        <div>
+          <a class="footer-name" href="/">Neeraj Koul<span class="wordmark-dot">.</span></a>
+          <p>Independent writing on how systems actually work.</p>
+        </div>
+        <div class="footer-links">
+          <a href="/writing/">Writing</a>
+          <a href="/engineering/">Engineering</a>
+          <a href="/about/">About</a>
+          <a href="/contact/">Contact</a>
+          <a href="https://github.com/neerajkoul" target="_blank" rel="noreferrer">GitHub ↗</a>
+        </div>
+        <div class="footer-bottom"><span>© {new Date().getFullYear()} Neeraj Koul</span><span>Built for clarity, not noise.</span></div>
+      </div>
+    </footer>
+  </body>
+</html>

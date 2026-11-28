@@ -1,0 +1,7 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../data';
+---
+<BaseLayout title="Contact" description="Contact Neeraj Koul about systems engineering, technical writing, architecture and speaking.">
+  <section class="page-hero shell contact-hero"><p class="eyebrow">CONTACT / START A CONVERSATION</p><h1>Good questions make<br /><em>good conversations.</em></h1><p class="page-lede">For thoughtful conversations about systems, infrastructure, performance, architecture, technical writing or speaking.</p><div class="contact-actions">{site.email && <a class="button button-dark" href={`mailto:${site.email}`}>Write an email <span>↗</span></a>}<a class="text-link" href="https://github.com/neerajkoul" target="_blank" rel="noreferrer">GitHub <span>↗</span></a>{site.linkedin && <a class="text-link" href={site.linkedin} target="_blank" rel="noreferrer">LinkedIn <span>↗</span></a>}</div><p class="editor-note">Public email and LinkedIn details can be added in src/data.ts before launch.</p></section>
+</BaseLayout>

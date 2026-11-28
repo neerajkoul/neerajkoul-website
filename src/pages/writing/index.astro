@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArticleCard from '../../components/ArticleCard.astro';
+import { getCollection } from 'astro:content';
+import { categories } from '../../data';
+const all = (await getCollection('writing', ({ data }) => data.status === 'published')).sort((a,b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+---
+<BaseLayout title="Writing" description="Independent essays on systems engineering, distributed systems, operating systems, performance and infrastructure.">
+  <section class="page-hero shell"><p class="eyebrow">WRITING / FIELD NOTES & ARGUMENTS</p><h1>Ideas, examined<br /><em>from first principles.</em></h1><p class="page-lede">Long-form notes on systems, performance, infrastructure and the engineering decisions that matter after deployment.</p></section>
+  <section class="section shell archive-section">
+    <div class="filter-row"><button class="filter-chip active" type="button" data-filter="all">All writing</button>{categories.map((category) => <button class="filter-chip" type="button" data-filter={category.title}>{category.title}</button>)}</div>
+    {all.length ? <div class="article-grid" id="writing-grid">{all.map((entry) => <ArticleCard entry={entry} />)}</div> : <div class="empty-state"><h2>The notebook is being filled.</h2><p>No published essays in this section yet. The editorial structure is in place; the first pieces will appear here.</p><a href="/contact/" class="text-link">Suggest a question →</a></div>}
+    <p class="archive-count" id="archive-count">{all.length} {all.length === 1 ? 'essay' : 'essays'} published</p>
+  </section>
+  <script>
+    const chips = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+    const cards = document.querySelectorAll<HTMLElement>('#writing-grid .article-card');
+    const count = document.querySelector<HTMLElement>('#archive-count');
+    chips.forEach((chip) => chip.addEventListener('click', () => {
+      const filter = chip.dataset.filter ?? 'all';
+      let visible = 0;
+      chips.forEach((item) => item.classList.toggle('active', item === chip));
+      cards.forEach((card) => {
+        const show = filter === 'all' || card.dataset.category === filter;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (count) count.textContent = `${visible} ${visible === 1 ? 'essay' : 'essays'}${filter === 'all' ? ' published' : ` in ${filter}`}`;
+    }));
+  </script>
+</BaseLayout>

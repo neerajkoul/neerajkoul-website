@@ -1,0 +1,10 @@
+---
+const { entry } = Astro.props;
+const { title, description, category, pubDate, readingTime } = entry.data;
+---
+<a class="article-card" data-category={category} href={`/writing/${entry.id}/`}>
+  <div class="article-meta"><span>{category}</span><span>{pubDate.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></div>
+  <h3>{title}</h3>
+  <p>{description}</p>
+  <div class="article-foot"><span>{readingTime ?? 'Essay'}</span><span class="arrow">↗</span></div>
+</a>
