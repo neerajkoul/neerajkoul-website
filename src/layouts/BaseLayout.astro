@@ -16,8 +16,6 @@ const {
 const pageTitle = title === site.name ? `${site.name} - Systems Engineer` : `${title} - ${site.name}`;
 const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toString();
 const socialImage = image ? new URL(image, site.domain).toString() : `${site.domain}/og-default.png`;
-const configuredGoatCounterCode = import.meta.env.PUBLIC_GOATCOUNTER_CODE?.trim();
-const goatCounterCode = configuredGoatCounterCode && /^[a-z0-9_-]+$/i.test(configuredGoatCounterCode) ? configuredGoatCounterCode : undefined;
 const personSchema = {
   '@type': 'Person',
   '@id': `${site.domain}/#person`,
@@ -115,28 +113,28 @@ const schemaGraph = {
         <div class="footer-bottom">
           <span>© {new Date().getFullYear()} Neeraj Koul</span>
           <span>Built for clarity, not noise.</span>
-          {goatCounterCode && <span class="site-visits"><span class="site-visits-label">SITE VISITS</span><span id="site-visit-counter" aria-live="polite" aria-label="Total site visits"></span></span>}
+          <span class="site-visits"><span class="site-visits-label">SITE VISITS</span><span id="site-visit-counter" aria-live="polite" aria-label="Total site visits"></span></span>
         </div>
       </div>
     </footer>
-    <script is:inline define:vars={{ goatCounterCode: goatCounterCode ?? '' }}>
-      if (goatCounterCode) {
-        const tracker = document.createElement('script');
-        tracker.async = true;
-        tracker.src = 'https://gc.zgo.at/count.js';
-        tracker.dataset.goatcounter = `https://${goatCounterCode}.goatcounter.com/count`;
-        tracker.addEventListener('load', () => {
-          if (window.goatcounter && typeof window.goatcounter.visit_count === 'function') {
-            window.goatcounter.visit_count({
-              append: '#site-visit-counter',
-              path: 'TOTAL',
-              no_branding: true,
-              style: 'div { border: 0; background: transparent; color: inherit; padding: 0; margin: 0; font: inherit; } #gcvc-for { display: none; } #gcvc-by { display: none; } #gcvc-views { font-weight: 600; }'
-            });
-          }
-        });
-        document.head.appendChild(tracker);
-      }
+    <script
+      is:inline
+      data-goatcounter="https://neerajkoul.goatcounter.com/count"
+      async
+      src="https://gc.zgo.at/count.js"
+    ></script>
+    <script is:inline>
+      // The load event waits for async scripts, including GoatCounter, to finish.
+      window.addEventListener('load', () => {
+        if (window.goatcounter && typeof window.goatcounter.visit_count === 'function') {
+          window.goatcounter.visit_count({
+            append: '#site-visit-counter',
+            path: 'TOTAL',
+            no_branding: true,
+            style: 'div { border: 0; background: transparent; color: inherit; padding: 0; margin: 0; font: inherit; } #gcvc-for { display: none; } #gcvc-by { display: none; } #gcvc-views { font-weight: 600; }'
+          });
+        }
+      });
     </script>
   </body>
 </html>
