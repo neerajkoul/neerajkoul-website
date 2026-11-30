@@ -2,11 +2,12 @@
 title: "Your CPU Is Not Your CPU"
 description: "A container's CPU allocation is the end of a scheduling chain, not a private piece of silicon. Understanding that chain explains throttling, contention and surprising latency."
 pubDate: 2026-11-25
-category: "The Physics of Computing"
+category: "Systems & Performance"
 readingTime: "8 min read"
 featured: true
 status: published
 tags: [linux, cpu, kubernetes, scheduling, performance]
+cover: /images/writing/your-cpu-is-not-your-cpu.svg
 ---
 
 A process sees CPUs. A container sees a quota, a cpuset or both. A virtual machine sees virtual CPUs. The physical machine has cores, hardware threads, caches, memory channels and a scheduler deciding who gets to use them.

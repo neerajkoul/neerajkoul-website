@@ -1,22 +1,19 @@
 ---
 title: Stop Worshipping CPU. Start Measuring Saturation.
-description: Stop Worshipping CPU. Start Measuring…
+description: Why CPU utilization alone misses queueing and I/O pressure, and how to reason about Linux load, Little's Law, steal time and saturation.
 pubDate: '2026-03-01'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 9 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/stop-worshipping-cpu-start-measuring-saturation.svg
-sourceUrl: https://www.linkedin.com/pulse/stop-worshipping-cpu-start-measuring-saturation-neeraj-koul-fw5xc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHaJ4yLHndrMA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHaJ4yLHndrMA)
 
-# [Stop Worshipping CPU. Start Measuring Saturation.](https://www.linkedin.com/pulse/stop-worshipping-cpu-start-measuring-saturation-neeraj-koul-fw5xc)
+# Stop Worshipping CPU. Start Measuring Saturation.
 
 Most engineers look at one graph to decide if their system is healthy.
 
@@ -45,7 +42,7 @@ Just time spent non-idle.
 
 And that is where the concept of ***Load Average*** comes in.
 
-- Load average tells you how many tasks want progress but may not be getting it.
+- Linux load average is a smoothed count of tasks that are runnable (R) or in uninterruptible sleep (D), commonly waiting on I/O. It is not a direct count of customers or requests waiting.
 
 If you don't internalize that difference, and look at CPU metric in isolation, you will:
 
@@ -60,6 +57,16 @@ Let's build this from first principles.
 ## 1. CPU Percentage - What It Actually Measures
 
 CPU percentage is just:
+
+```text
+CPU% = busy_time / total_time
+```
+
+
+
+```text
+CPU% = busy_time / total_time × 100
+```
 
 If in 1 second:
 
@@ -102,7 +109,7 @@ If you see:
 - 40% iowait
 - 35% idle
 
-*Your CPU is mostly doing nothing, it is stalled waiting for disk.*
+*The CPU is mostly idle during this interval while the kernel has outstanding I/O. `iowait` is an accounting state, not a measurement that the CPU itself is stalled waiting for disk. It can be useful evidence of I/O pressure, but it is not a direct measure of disk saturation and its accounting has caveats on multicore systems.*
 
 If you react to 25% CPU by saying *"we have headroom"*, you are already wrong.
 
@@ -125,10 +132,11 @@ So load includes both:
 - compute pressure
 - I/O pressure
 
-In plain words, ***How many things are trying to make progress.***
+In plain words, ***an exponentially smoothed count of tasks that are runnable or in uninterruptible sleep.***
 
 - Not how busy the CPU is.
-- How many are queued.
+- Not a count of HTTP requests.
+- Not a literal instantaneous queue length.
 
 That includes tasks blocked on disk.
 
@@ -143,15 +151,9 @@ Now simple interpretation:
 
 If you have N cores:
 
-- Load ≈ N → system is at capacity
-- Load < N → headroom exists
-- Load > N → queue forming
+- Load relative to the number of logical CPUs is a rough clue, not a capacity verdict. A high load can include tasks blocked in D state; SMT, CPU quotas, affinity, steal time and workload mix all change effective capacity.
 
-That's the mental model.
-
-Ignore the exponential smoothing math for a second. Conceptually:
-
-> Load is queue length.
+This is a rough signal, not a capacity verdict. Load average is an exponentially smoothed count of runnable tasks plus tasks in uninterruptible sleep. It is not a literal queue length, and the comparison must account for CPU topology, affinity, container limits and workload type.
 
 ---
 
@@ -196,13 +198,21 @@ So maximum parallel compute = 4.
 
 Now apply **Little's Law**:
 
+```text
+L = λ × W
+```
+
+
+
 Where:
 
-- L = number of items in system (load)
-- λ = arrival rate
-- W = time each request spends in system
+- L = average number of items in the chosen system boundary
+- λ = average throughput/arrival rate for that same boundary
+- W = average time an item spends inside that boundary
 
-*This law is not optional. It always holds.*
+Linux load average is not itself the L in this equation.
+
+*Little's Law applies to a stable system over a consistent boundary and long enough observation interval. Be careful to define what counts as an item in the system and what arrival/completion rate is being measured.*
 
 Now imagine:
 
@@ -211,38 +221,70 @@ Each request:
 - 2 ms CPU
 - 18 ms disk wait
 
-Total service time W = 20 ms
+```text
+CPU_fraction = 2 / 20 = 10%
+```
 
-CPU fraction per request:
+
+
+Total time in the system W = 20 ms.
 
 Now assume arrival rate:
 
 λ = 1000 requests/sec
 
-Then:
+```text
+L = 1000 × 0.020 = 20
+```
 
-Load becomes 20.
+
+
+Little's Law gives the average number of requests in the system:
+
+```text
+L_requests = λ × W
+           = 1000 requests/sec × 0.020 sec
+           = 20 requests
+```
+
+This means about 20 requests are in flight on average. It does **not** mean Linux load average is exactly 20: a request is not necessarily represented by one runnable or uninterruptible task, especially in an asynchronous server.
 
 ***But how much CPU is used?***
 
 Each request consumes 2 ms CPU. Total CPU demand per second:
 
+```text
+1000 × 2 ms = 2000 ms CPU per second
+```
+
+
+
+```text
+1000 requests/sec × 2 ms CPU/request = 2000 ms CPU/sec
+```
+
 On a 4-core system:
 
-Max CPU capacity = 4 × 1000 ms = 4000 ms/sec
+```text
+2000 / 4000 = 50%
+```
 
-So CPU usage:
 
-So you see:
 
-- CPU = 50%
-- Load = 20
-- Cores = 4
+```text
+Maximum nominal CPU capacity = 4 × 1000 ms = 4000 ms CPU/sec
+CPU demand / nominal capacity = 2000 / 4000 = 50%
+```
 
-This system is overloaded.
+So this workload has:
 
-- Not on compute.
-- On disk.
+- CPU demand = 2 CPU-seconds per second
+- Nominal CPU capacity = 4 CPU-seconds per second
+- Average in-flight requests = 20
+
+The CPU demand is 50% of nominal capacity, while the 18 ms I/O component can create a large number of concurrent requests. The actual Linux load average depends on the server's execution model and how many tasks are runnable or in uninterruptible sleep; do not equate it directly with `L_requests`.
+
+The example illustrates how latency and concurrency can rise while CPU demand remains moderate. Whether the bottleneck is disk, a downstream service or another wait state must be measured.
 
 > If you scale on CPU > 70%, nothing happens.
 
@@ -267,10 +309,10 @@ Looks healthy.
 
 On a 2-core machine.
 
-Meaning:
+Interpretation:
 
-- 2 threads running
-- 34 waiting
+- The load average is a smoothed average of roughly 36 tasks in runnable or uninterruptible-sleep states over its sampling windows.
+- It is not an instantaneous snapshot of exactly 2 running and 34 waiting tasks.
 
 Root cause?
 
@@ -312,9 +354,9 @@ So:
 
 Each instance had its own EBS volume.
 
-- More instances → more independent disks → more baseline IOPS.
+- More instances can add independent EBS volumes and more aggregate I/O capacity, **if** each new instance gets its own appropriately provisioned volume and the workload partitions across them.
 
-Total disk capacity would scale linearly.
+This is not automatic linear scaling: EBS volume type, size, provisioned IOPS/throughput, instance EBS bandwidth, queueing and the application's write pattern all matter.
 
 But autoscaling watched the wrong signal.
 
@@ -367,29 +409,25 @@ You think you bought:
 
 But what you really have is:
 
-- Effective cores = vCPU × (1 - steal)
+As a first-order approximation, if the guest reports 20% steal over the same measurement window:
 
-If steal time = 20%:
+```text
+4 vCPUs × (1 - 0.20) = 3.2 vCPU-seconds of guest execution per second
+```
 
-- 4 × (1 - 0.2) = 3.2 cores
-
-Your dashboard still says “4 cores”.
-
-Your mental model is already wrong.
+This is a statement about scheduled guest CPU time, not a claim that the VM has exactly 3.2 physical cores. The performance delivered by that time still depends on the host CPU, SMT siblings, processor generation and shared-resource contention.
 
 ---
 
 ### CPU % Is a Ratio - But of What?
 
-If CPU = 50% on 4 vCPU, you assume:
+If CPU = 50% on 4 vCPU, you might initially estimate:
 
-- 2 cores busy 2 cores free
+- About 2 vCPU-equivalents of scheduled busy time over the measurement interval
 
-But if effective capacity is 3.2 cores:
+That estimate still says nothing about useful instructions retired, SMT sibling contention, CPU steal, quota throttling or the time requests spend waiting.
 
-- 50% of 3.2 = 1.6 cores
-
-You have less headroom than you think.
+If the 50% metric is calculated over the guest's available execution time, that corresponds to roughly half of the guest CPU time actually delivered in that interval. Do not multiply percentages from different accounting domains unless their denominators and windows match.
 
 As utilization approaches real capacity, latency rises non-linearly.
 
@@ -407,11 +445,17 @@ With burstable EBS, once credits exhaust:
 - CPU may stay at 45%.
 - Load jumps to 25.
 
+```text
+L = λ × W
+```
+
+
+
 Why?
 
 Little’s Law:
 
-*If latency (W) increases 5X, in-flight work (L) increases 5X.*
+*If arrival rate (λ) stays constant and average time in the system (W) increases 5×, Little's Law says average in-flight work (L) increases 5×, assuming a stable system and the same measurement boundary.*
 
 - Traffic didn’t increase. Latency did.
 - Autoscaling on CPU won’t trigger.
@@ -449,7 +493,7 @@ CPU autoscale threshold = 70%
 
 Reality:
 
-- Steal = 15% → effective 3.4 cores
+- Steal = 15% → about 85% of guest vCPU time was scheduled during that interval. This is not a literal conversion to 3.4 physical cores.
 - Disk credits exhausted
 - Traffic slightly up
 
@@ -463,7 +507,7 @@ What happens?
 
 Autoscaler does nothing.
 
-But real utilization vs effective capacity may already be 80%+.
+The guest may be close to its practical capacity despite a moderate CPU-utilisation graph; quantify this with workload throughput, steal, throttling and queueing metrics rather than a single derived percentage.
 
 And near saturation, latency grows non-linearly.
 
@@ -471,9 +515,21 @@ And near saturation, latency grows non-linearly.
 
 ### The Real Lesson
 
-Cloud capacity is not:
+Cloud capacity is not just the vCPU count. Start with the CPU time the guest is allowed to schedule, then account for the constraints that can reduce useful throughput:
 
-It is:
+```text
+vCPU × instances
+```
+
+
+
+- **Steal time:** time the guest wanted to run but the hypervisor did not schedule its vCPU.
+- **Cgroup quota/throttling:** CPU time denied after a cgroup's quota is consumed.
+- **Affinity/cpuset:** CPUs on which the process is permitted to run.
+- **SMT and shared-resource contention:** two logical CPUs may share execution resources.
+- **Memory and I/O stalls:** reduce application progress, but are not CPU-capacity multipliers.
+
+These effects overlap and cannot be multiplied as independent percentages into a universal "effective cores" formula. Measure them separately and benchmark useful throughput.
 
 You don’t own the hardware.
 
@@ -518,6 +574,16 @@ Queueing theory is unforgiving.
 
 - As utilization → 100%, Latency increases non-linearly.
 - Latency bends upward *before* CPU hits 100%.
+
+```text
+(vCPU × instances)
+× (1 - steal)
+× (1 - IO wait ratio)
+× (1 - throttling impact)
+× (1 - contention penalty)
+```
+
+
 
 If p95 jumps from 40 ms to 120 ms while CPU is 60%, something is shrinking your effective capacity:
 
@@ -630,11 +696,25 @@ Metrics are signals. Interpretation requires a model.
 
 Throughput of a system:
 
+```text
+Throughput ≈ cores / service_time
+```
+
+
+
 *If service\_time increases because disk wait increases, throughput drops.*
 
 Scaling CPU won't fix disk-bound service time.
 
 Better scaling trigger:
+
+```text
+Scale if:
+    (CPU > X)
+OR  (p95 latency > Y)
+```
+
+
 
 Even better:
 
@@ -653,7 +733,19 @@ CPU is only one variable. Queue length is the real stress indicator.
 
 *Think in terms of queues, not percentages.*
 
+```text
+Load ≈ number of requests in system.
+```
+
+
+
 Little's Law:
+
+
+
+```text
+L = λ × W
+```
 
 - If W increases, L increases, even if CPU doesn't.
 

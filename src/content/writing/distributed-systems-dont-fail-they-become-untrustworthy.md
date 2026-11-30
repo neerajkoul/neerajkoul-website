@@ -1,24 +1,19 @@
 ---
 title: Distributed Systems Don't Fail - They Become Untrustworthy
-description: Distributed Systems Don't Fail - They Become…
+description: Why distributed systems become unpredictable before they go down - and how to design for partial failure, controlled degradation, staleness, retries and admission control.
 pubDate: '2026-03-25'
-category: Distributed Systems
+category: "Distributed Systems & Architecture"
 readingTime: 26 min read
 featured: false
 status: published
 tags:
 - distributed-systems
 cover: /images/writing/distributed-systems-dont-fail-they-become-untrustworthy.svg
-sourceUrl: https://www.linkedin.com/pulse/distributed-systems-dont-fail-become-untrustworthy-neeraj-koul-ur4ic
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHEsq7SwWfSjw
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHEsq7SwWfSjw)
 
-# [Distributed Systems Don't Fail - They Become Untrustworthy](https://www.linkedin.com/pulse/distributed-systems-dont-fail-become-untrustworthy-neeraj-koul-ur4ic)
-
-## 
+# Distributed Systems Don't Fail - They Become Untrustworthy
 
 ---
 
@@ -150,7 +145,7 @@ The on-call engineer checks the dashboard at 2am during a spike, sees nothing ac
 
 - p50 moves slowly because it represents the median request - the typical case. The typical case is still okay.
 - But p99 - your worst 1 in 100 requests - has moved from 400ms to 1.1 seconds.
-- For a service handling 2000 requests per second, that is 20 users per second experiencing something that feels broken to them.
+- For a service handling 2000 requests per second, that is roughly 20 requests per second in the slowest one percent. It is not necessarily 20 distinct users; one user may generate multiple requests.
 - Not broken enough to file a ticket.
 - Broken enough to quietly lose confidence in your product.
 - They don't complain. They just remember.
@@ -178,7 +173,7 @@ Your dashboard still shows mostly green because the ***average*** is fine.
 - A request that fails once becomes two requests.
 - A request that fails twice becomes three.
 - Your traffic has not grown.
-- Your load has grown by a factor of 2.4 - not from users, but from your own system's response to its own stress.
+- Your load can grow substantially without any increase in user traffic. The exact amplification factor depends on the probability of failure at each attempt and the retry policy; 2.4 is an illustrative scenario, not a consequence of the preceding two bullets alone.
 
 This is the thing engineers consistently underestimate about retries:
 
@@ -271,13 +266,13 @@ Imagine a toll booth on a highway.
 - The average toll time is still pretty good - maybe 45 seconds.
 - *But every Friday, a 3-kilometer backup builds up, people miss flights, and someone eventually drives the wrong way out of frustration.*
 
-*The average is not the experience. The average is a mathematical abstraction that specifically hides the extremes by design*.
+*The average is not the experience. The average is a single summary statistic; by itself, it says nothing about the shape of the tail or how widely response times vary*.
 
 - And in distributed systems, it is the extremes that cause cascading failures, user complaints, and data corruption.
 - A single p99 request that takes 8 seconds can hold a database connection open, block a thread, and cause a downstream service to time out - creating p99 failures downstream, which create p99 failures further downstream.
 - ***One bad request, rippling outward.***
 
-*Your system is defined by how it behaves at its worst, not at its average.*
+*Your system's user experience is not captured by its average alone; examine the distribution and the tail, alongside throughput and correctness.*
 
 *Build your understanding of your system around p99 and p99.9. Everything else is* ***comfortable noise.***
 
@@ -293,10 +288,9 @@ Every layer of a modern service stack adds retries.
 - This is usually documented nowhere comprehensively.
 - It just accumulates, layer by layer, as individual engineers make locally reasonable decisions.
 
-The result is a system where a single user action, under failure conditions, can generate:
+The result can be a system where a single user action, under failure conditions, generates many requests to the bottom-most service. The source's *3 × 2 × 3 × 2 = 36* example is valid only if those four numbers represent the maximum total attempts at each successive layer, and each attempt fans out to the next layer.
 
-- *3x2x 3 x 2 = 36* actual requests to the bottom-most service in the call chain
-- That service, already struggling, now receives 36x the load it was designed for - not from 36 users, but from 1 user's single tap on their phone.
+The actual amplification depends on whether each configured number means retries or total attempts, which failures trigger retries, and whether retries at each layer overlap. Count total attempts consistently; do not multiply retry counts as if they were attempts.
 
 ***Retries need to be designed as a system-wide concern, not a per-layer convenience***.
 
@@ -309,14 +303,11 @@ The result is a system where a single user action, under failure conditions, can
 
 ### We trust health checks the way we trust a car's fuel gauge - which is to say, more than we should.
 
-A health check endpoint does one thing:
+A basic liveness check answers a narrow question: is the process alive and able to respond? A readiness check answers a different question: should this instance receive traffic? Neither automatically proves end-to-end correctness.
 
-- it proves the process is alive and can respond to network requests.
-- That is it.
+A 200 OK from a simple liveness endpoint does not tell you:
 
-That is the entire scope of what a 200 OK from tells you.
-
-- It does not tell you:whether the database connection pool is saturated and new queries are queuing.
+- whether the database connection pool is saturated and new queries are queuing.
 - It does not tell you whether the downstream service this process depends on is responding correctly.
 - It does not tell you whether the message queue this process consumes from has backed up to 500,000 unprocessed messages.
 - It does not tell you whether the cache this process reads from has a 15% hit rate instead of the expected 95%, meaning every cache miss is hammering the database.
@@ -383,7 +374,7 @@ Your service needs the same.
 - Not just "*reject if completely overwhelmed*" but "*understand my current capacity, understand the cost of each request type, and make an active decision about whether to accept new work before accepting it*".
 - That decision might result in a fast 429 or 503. That is fine.
 
-***A fast rejection is information the client can act on. A slow timeout after 30 seconds of processing is not.***
+***A fast rejection is information the client can act on. A slow timeout after 30 seconds of processing is not. For operations that may have committed before a timeout, callers still need idempotency or a way to reconcile the outcome before retrying.***
 
 *"We treat '****accepting all traffic****' as a badge of honor until it becomes a suicide pact. Then we act surprised when the system collapses under its own weight. I’ve stopped arguing this with purists; some would rather see a system crash than see it say 'No.'*
 
@@ -392,7 +383,7 @@ Your service needs the same.
 ## What We Should Actually Be Designing For
 
 - Not perfection. Not zero failures. Not infinite capacity.
-- But*, Controlled, legible, honest degradation*.
+- But **controlled, legible, honest degradation**.
 
 A system that, under stress,
 
@@ -463,9 +454,9 @@ Let's be concrete about the spectrum.
 
 At one end:
 
-- the final confirmation screen of a payment. "Your order total is ₹4,299. Confirm?" This must be fresh.
+- the final confirmation and commit of a payment. "Your order total is ₹4,299. Confirm?" The amount must be validated against the authoritative pricing and order state when the transaction is committed.
 
-- Showing a stale price here is a correctness failure with real financial consequences. No caching. Always live.
+- Showing a stale price at confirmation can be a correctness failure with real financial consequences. A cached value may still be used for display, but it must not be trusted as the authority for the final charge.
 
 Slightly further along:
 
@@ -594,8 +585,8 @@ The receptionist has two choices.
 
 - Before accepting a request, check whether you have capacity to serve it within your committed latency and correctness bounds.
 - If you do not, say so immediately.
-- Return a 429 with a Retry-After header.
-- Return a 503 with a message that the client can display to the user.
+- Return a 429 with a `Retry-After` header when the caller is being rate-limited.
+- Return a 503 with an actionable message when the service is temporarily unable to accept work; a `Retry-After` header may also be appropriate.
 - Return something fast, honest, and actionable.
 
 What you should not do is accept the request,

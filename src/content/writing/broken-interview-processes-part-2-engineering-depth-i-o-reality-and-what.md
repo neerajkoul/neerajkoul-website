@@ -1,24 +1,20 @@
 ---
 title: 'Broken Interview Processes - Part 2: Engineering Depth, I/O Reality, and What
   We’re Really Rewarding'
-description: 'Broken Interview Processes - Part 2: Engineering Depth, I/O Reality,
-  and What We’re Really…'
+description: A response to common objections to changing startup interview processes, focusing on incentives, engineering depth and architectural consequences.
 pubDate: '2026-02-13'
-category: Engineering Organisations
+category: "Engineering Teams & Culture"
 readingTime: 7 min read
 featured: false
 status: published
 tags:
 - engineering-organisations
 cover: /images/writing/broken-interview-processes-part-2-engineering-depth-i-o-reality-and-what.svg
-sourceUrl: https://www.linkedin.com/pulse/broken-interview-processes-part-2-contd-engineering-neeraj-koul-ubfic
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHLIgSbxMaU8Q
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHLIgSbxMaU8Q)
 
-# [Broken Interview Processes - Part 2: Engineering Depth, I/O Reality, and What We’re Really Rewarding](https://www.linkedin.com/pulse/broken-interview-processes-part-2-contd-engineering-neeraj-koul-ubfic)
+# Broken Interview Processes - Part 2: Engineering Depth, I/O Reality, and What We’re Really Rewarding
 
 After I wrote about smaller companies copying Big Tech interview processes, several thoughtful people reached out to me privately.
 
@@ -30,9 +26,9 @@ Because this conversation deserves depth.
 
 ---
 
-[In Part 1, we set the context](https://www.linkedin.com/pulse/broken-interview-processes-smaller-companies-need-stop-neeraj-koul-soete/)
+In Part 1, we set the context
 
-[In Part 3, we’ll address feasibility + propose alternatives](https://www.linkedin.com/pulse/broken-interview-processes-part-3-incentives-production-neeraj-koul-5lf1c/)
+In Part 3, we’ll address feasibility + propose alternatives
 
 ---
 
@@ -183,7 +179,7 @@ And undoing it during hyper-growth is rarely feasible without significant pain.
 
 This is not theoretical.
 
-Every startup that scales experiences some version of this.
+Many startups encounter some version of this, though the severity and timing vary.
 
 Velocity compounds.
 
@@ -293,7 +289,7 @@ Then your hiring signal must correlate with those risks.
 
 ## An Uncomfortable Story ( Tech Startups can relate to, and hence a word of caution to the CTOs / Decision Makers)
 
-In one of the mid-stage companies I’ve consulted with, a single architectural decision specifically around schema design and data modeling of the core database was responsible for upwards **30% of the daily cloud bill**.
+In one of the mid-stage companies I’ve consulted with, a single architectural decision specifically around schema design and data modeling of the core database was responsible for upwards of **30% of that company's daily cloud bill**, according to the case as I observed it.
 
 > Thirty percent. Not because the business required it. Not because traffic demanded it.
 
@@ -306,7 +302,7 @@ But because early design choices were made without modeling:
 - Write amplification
 - Hot partitions
 
-With relatively simple data model changes - nothing exotic, no new infrastructure - that cost could have been brought down to ***under 5%****.*
+With relatively simple data model changes - nothing exotic, no new infrastructure - in that case, the estimate was that the cost could have been brought down to ***under 5%***. This is a case-specific estimate, not a general benchmark for schema redesign.*
 
 > Thirty percent was structural waste.
 
@@ -391,6 +387,6 @@ It's a systems design decision.
 
 ---
 
-Contd. in [Part 3](https://www.linkedin.com/pulse/broken-interview-processes-part-3-incentives-production-neeraj-koul-5lf1c/)
+Contd. in Part 3
 
 ---

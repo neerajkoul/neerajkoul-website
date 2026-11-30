@@ -1,22 +1,19 @@
 ---
 title: Your Threads Do Not Run When You Think They Do
-description: Your Threads Do Not Run When You Think They…
+description: How guest scheduling, vCPUs, hypervisors, host scheduling and SMT interact to shape real thread execution and tail latency.
 pubDate: '2026-02-20'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 7 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/your-threads-do-not-run-when-you-think-they-do.svg
-sourceUrl: https://www.linkedin.com/pulse/your-threads-do-run-when-you-think-neeraj-koul-ybjjc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQEkTztiyb8lDQ
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQEkTztiyb8lDQ)
 
-# [Your Threads Do Not Run When You Think They Do](https://www.linkedin.com/pulse/your-threads-do-run-when-you-think-neeraj-koul-ybjjc)
+# Your Threads Do Not Run When You Think They Do
 
 VMs are the norm now. In
 
@@ -39,9 +36,9 @@ And the world literally:
 
 **Now**
 
-If you run inside a VM , your thread can be paused at any instruction boundary by a scheduler you do not control.
+If you run inside a VM, your vCPU can be descheduled by the host or hypervisor while a guest thread is runnable. From inside the VM, that can look like execution stopped despite no guest-kernel scheduling decision.
 
-**Not by Linux, but by the hypervisor.**
+**Not only by Linux:** the host scheduler and hypervisor layer also determine when the vCPU receives physical execution time.
 
 If you are not reasoning about that layer, you are debugging an incomplete system.
 
@@ -50,6 +47,24 @@ If you are not reasoning about that layer, you are debugging an incomplete syste
 ## 1. The Mental Model Most Engineers Carry
 
 They assume execution looks like this:
+
+```text
+Application Thread
+    ↓
+Linux Scheduler (CFS)
+    ↓
+Core
+```
+
+
+
+```text
+Application Thread
+       ↓
+Linux Scheduler (CFS)
+       ↓
+Physical Core
+```
 
 So when latency spikes, they tune:
 
@@ -67,6 +82,23 @@ It is incomplete in virtualized environments.
 ## 2. The Model That Actually Exists
 
 In a VM, the real path is:
+
+```text
+Application Thread
+       ↓
+Guest Linux Scheduler
+       ↓
+vCPU
+       ↓
+Hypervisor Scheduler
+       ↓
+Host Scheduler
+       ↓
+Physical Core
+```
+
+
+
 
 The hypervisor is not passive plumbing.
 
@@ -111,6 +143,13 @@ The behavior differs slightly. The layering problem does not.
 
 Your application does:
 
+```java
+ExecutorService.submit(task);
+```
+
+
+
+
 JVM creates:
 
 - One OS thread
@@ -140,15 +179,39 @@ But what is vCPU 1?
 
 In something like KVM:
 
-Each vCPU is:
+```text
+Your Thread
+   ↓
+Guest CFS
+   ↓
+vCPU 1
+   ↓
+Host CFS
+   ↓
+Physical Core
+```
 
-- A host kernel thread
-- Scheduled by the host OS
-- Competing with other VMs
+
+
+In KVM, a vCPU is commonly represented by a host thread that the host scheduler schedules. Other hypervisors and execution modes have different implementation details.
 
 So now:
 
+```text
+Your Thread
+    ↓
+Guest CFS
+    ↓
+vCPU 1
+    ↓
+Host CFS
+    ↓
+Physical Core
+```
+
 Two schedulers. Two fairness models. Zero coordination.
+
+
 
 ---
 
@@ -183,7 +246,24 @@ That stalled time is **steal time**.
 
 Inside the VM, run:
 
+```text
+top
+```
+
+
+
+```bash
+top
+```
+
 You’ll see:
+
+
+
+
+```text
+%us %sy %id %wa %st
+```
 
 %st = steal time CPU time requested by guest but denied by hypervisor.
 
@@ -191,10 +271,7 @@ It is not IO wait. It is not idle. It is invisible CPU starvation.
 
 Rule of thumb:
 
-- 0–1% → healthy
-- 2–3% sustained → contention emerging
-- 5%+ → structural starvation
-- 10%+ → broken isolation
+Steal-time thresholds are environment-specific. A sustained non-zero value can be worth investigating, but 1%, 5% or 10% is not a universal health boundary; correlate it with run queues, vCPU scheduling, latency and provider metrics.
 
 Most performance debugging sessions never look at it.
 
@@ -207,6 +284,20 @@ They tune everything except the landlord.
 ### Lock Amplification
 
 Thread T1 acquires a lock. Hypervisor preempts its vCPU.
+
+```text
+T1 acquires lock
+      ↓
+vCPU descheduled
+      ↓
+T1 pauses while holding lock
+      ↓
+Other threads block
+      ↓
+vCPU scheduled again
+      ↓
+T1 releases lock
+```
 
 T1 pauses holding the lock.
 
@@ -231,9 +322,7 @@ Inside VM:
 
 CPU = 100%.
 
-But host is overcommitted 2:1.
-
-Your 4 vCPUs behave like ~2 real cores.
+But host is overcommitted 2:1. Under this simplified assumption, your VM competes for less than four physical cores' worth of execution time. The actual delivered capacity depends on scheduling weights, co-tenancy, SMT and workload.
 
 You are saturating virtual time, not physical compute.
 
@@ -252,7 +341,7 @@ Each physical core exposes 2 logical CPUs. But siblings share:
 
 Two CPU-heavy threads on one core do not give 2x throughput.
 
-You might get 1.2x.
+A second hardware thread may improve aggregate throughput by using execution slots that would otherwise be idle, but the gain is workload- and microarchitecture-dependent; it is not a fixed 1.2x.
 
 Now combine:
 
@@ -272,9 +361,16 @@ These apply in both on-prem and cloud VMs.
 
 ### a. Size Concurrency to Effective Compute, Not Advertised CPUs
 
+```java
+Runtime.getRuntime().availableProcessors()
+```
+
+
+
 Do not trust:
 
-That returns logical CPUs.
+
+That returns the processor count visible to the JVM; modern JVMs may account for container CPU limits, but it does not reveal physical-core topology or host contention.
 
 If you have:
 
@@ -293,8 +389,7 @@ Do not run sustained at 90%.
 
 Target:
 
-- 65–75% on controlled environments
-- 60–70% in noisy environments
+These percentages are operating heuristics, not universal targets. Choose headroom from measured burstiness, queueing, tail-latency objectives, CPU quota and the cost of saturation.
 
 Why?
 
@@ -306,7 +401,7 @@ Without headroom, queueing explodes instantly.
 
 ### c. Reduce Coordination Sensitivity
 
-Assume arbitrary preemption at any instruction boundary.
+Assume the vCPU can be descheduled at an inconvenient point, including while a guest thread holds a lock. This is a conceptual model; actual preemption granularity and timing depend on the hypervisor and host scheduler.
 
 Design accordingly:
 
@@ -465,7 +560,7 @@ More vCPUs increase:
 - Cache thrash
 - Context switching
 
-Four stable cores often beat eight noisy ones.
+Four stable physical cores can outperform eight heavily contended logical CPUs for some latency-sensitive workloads, but benchmark the actual processor, SMT behavior and workload.
 
 Throughput may drop slightly. Tail latency often improves.
 

@@ -1,24 +1,20 @@
 ---
 title: 'The Architecture of Inevitability: Why Storage and Compute Were Never Meant
   to Live Together'
-description: 'The Architecture of Inevitability: Why Storage and Compute Were Never
-  Meant to Live…'
+description: How changing hardware economics made storage-compute separation practical, from Hadoop data locality to object storage, disaggregated databases and ephemeral compute.
 pubDate: '2026-03-09'
-category: The Physics of Computing
+category: "Data & Storage Systems"
 readingTime: 8 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/the-architecture-of-inevitability-why-storage-and-compute-were-never-mea.svg
-sourceUrl: https://www.linkedin.com/pulse/architecture-inevitability-why-storage-compute-were-never-neeraj-koul-sfncc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQE7RGZlhI6b2w
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQE7RGZlhI6b2w)
 
-# [The Architecture of Inevitability: Why Storage and Compute Were Never Meant to Live Together](https://www.linkedin.com/pulse/architecture-inevitability-why-storage-compute-were-never-neeraj-koul-sfncc)
+# The Architecture of Inevitability: Why Storage and Compute Were Never Meant to Live Together
 
 There is a pattern in systems design where a constraint gets mistaken for a feature.
 
@@ -108,16 +104,16 @@ This idea became famous as **data locality**.
 
 - Datacenter networks improved dramatically.
 - Bandwidth increased from gigabits to tens of gigabits.
-- Network Latency dropped into microseconds.
-- Remote reads stopped being catastrophically expensive.
+- Some modern datacenter fabrics achieve very low network latency, but the latency of a remote storage operation includes transport, queueing, protocol, service and media costs. It is not universally a microsecond operation.
+- Remote reads became practical for many workloads, although locality, bandwidth, tail latency, egress cost and contention still matter.
 
 At the same time another shift occurred that mattered just as much.
 
 - Large scale object stores such as **Amazon S3** and **Google Cloud Storage** made it possible to treat storage as a durable shared service rather than something attached to a specific machine.
 
-*These systems introduced massive parallel read bandwidth. Hundreds or thousands of workers could read from the same storage layer simultaneously.*
+*Object stores can expose high aggregate throughput to many clients, subject to request rates, partitioning, object sizes, client concurrency, network capacity and service-side scaling limits.*
 
-- Storage no longer had to live inside the compute nodes themselves.
+- For many workloads, durable storage no longer had to be attached to the compute nodes themselves. Local storage can still be valuable for caching, scratch space, low-latency access and data-local processing.
 
 Another quiet change reinforced this shift.
 
@@ -191,15 +187,15 @@ Across modern infrastructure the same architectural pattern appears repeatedly.
 
 **Amazon Aurora** separates database compute nodes from its distributed storage layer.
 
-- The SQL engine runs on stateless compute instances while redo logs are shipped to storage nodes that reconstruct data pages and handle replication.
+- Aurora separates database compute instances from a distributed, multi-AZ storage layer. The compute layer sends redo records to the storage service, which participates in durability, replication and page reconstruction; describing the compute as entirely stateless would be too strong.
 
 **TiDB** decouples SQL execution from durable storage handled by **TiKV**.
 
-- Analytical engines can access the same data through columnar representations without interfering with transactional workloads.
+- TiDB separates the SQL layer from the TiKV distributed key-value storage layer. Analytical workloads may use separate engines or columnar replicas (for example, TiFlash); isolation from transactional workloads depends on deployment and resource controls.
 
 Messaging platforms show the same shift. **Apache Pulsar**:
 
-- separates stateless brokers from the storage system **Apache BookKeeper**, allowing brokers to scale independently of stored message data.
+- separates Pulsar brokers from the BookKeeper storage layer, allowing broker and storage capacity to be scaled separately. They remain coupled through network, metadata, bookie health and service-level bottlenecks.
 
 *The pattern is consistent.*
 
@@ -253,9 +249,9 @@ Many systems still do not.
 
 If compute and storage separation is the direction infrastructure is moving, application architectures should acknowledge that explicitly.
 
-- Storage should be treated as its own plane with well defined guarantees around durability, consistency, and retrieval.
-- Compute should be designed to be ephemeral. Application nodes should be able to start, process requests, and disappear without carrying irreplaceable state.
-- This does not require abandoning strong consistency. *Systems such as* ***Aurora*** *and* ***TiKV*** *demonstrate that physical decoupling of storage and compute can still preserve strict transactional guarantees.*
+- Storage can be treated as its own plane with explicit guarantees around durability, consistency, availability and retrieval.
+- Where the workload permits, compute should be replaceable and often ephemeral. Application nodes should be able to start, process requests and disappear without carrying irreplaceable state; caches, local scratch and stateful workers may still be useful when their lifecycle is explicit.
+- This does not inherently require abandoning strong consistency. Systems such as Aurora and TiDB/TiKV demonstrate that compute-storage separation can coexist with transactional guarantees, although the guarantees are defined by each system's replication, commit and failure protocols.
 
 The goal:
 

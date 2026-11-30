@@ -1,22 +1,19 @@
 ---
 title: AI, Jobs, and the Question We Are Avoiding
-description: AI, Jobs, and the Question We Are…
+description: A structural question about AI-driven productivity, displaced cognitive work and the distribution of purchasing power.
 pubDate: '2026-02-15'
-category: Engineering Organisations
+category: "Engineering Teams & Culture"
 readingTime: 3 min read
 featured: false
 status: published
 tags:
 - engineering-organisations
 cover: /images/writing/ai-jobs-and-the-question-we-are-avoiding.svg
-sourceUrl: https://www.linkedin.com/pulse/ai-jobs-question-we-avoiding-neeraj-koul-upbbc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQGh9WCT1-3LXA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQGh9WCT1-3LXA)
 
-# [AI, Jobs, and the Question We Are Avoiding](https://www.linkedin.com/pulse/ai-jobs-question-we-avoiding-neeraj-koul-upbbc)
+# AI, Jobs, and the Question We Are Avoiding
 
 ***We keep debating whether AI will take jobs.***
 
@@ -37,7 +34,7 @@ E***ach technological shift displaced labor. But it also created new human inten
 
 Every wave shifted humans into a new domain of value creation. And critically, wages followed them.
 
-***Henry Ford understood something basic.*** He increased worker wages so they could afford the cars they were producing. Mass production only works if mass purchasing power exists. ***Productivity without distributed income collapses into excess supply.***
+***Henry Ford understood something basic.*** In 1914, Ford introduced the five-dollar day, a move that helped turn factory workers into potential customers for the cars they produced. It also addressed the punishing turnover created by repetitive assembly-line work. The policy was more complicated than a simple wage increase: part of the compensation was conditional profit-sharing, with intrusive requirements imposed on workers' private lives. But the broader economic point remains: mass production needs mass purchasing power. ***Productivity without distributed income risks creating excess supply without enough buyers.***
 
 That logic still applies.
 
@@ -53,7 +50,7 @@ That logic still applies.
 
 Not back to farms. Not to factories. Those sectors are already optimized.
 
-This is the first time automation is targeting the middle cognitive layer at scale.
+AI is bringing automation pressure to a broad range of cognitive and knowledge-work tasks. It is not the first technology to automate cognitive work, but the breadth and generality of the current shift raise a different set of questions.
 
 ***We are told, "New jobs will emerge". Maybe.***
 

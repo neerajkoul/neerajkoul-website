@@ -12,7 +12,7 @@ import { career, site } from '../data';
   <section class="section shell about-body">
     <div class="prose">
       <p>My work has taken me across virtualisation, operating systems, distributed systems, databases, cloud infrastructure and large-scale internet platforms. More recently, it has extended into AI systems and the infrastructure required to run intelligent applications in production.</p>
-      <p>I studied Computer Science and Engineering at the National Institute of Technology Tiruchirappalli. Since then, I have worked with teams building products and infrastructure at Philips, VmLogix, Citrix, OpenStack, Ibibo / Goibibo and Sarvam.</p>
+      <p>I studied Computer Science and Engineering at the National Institute of Technology Tiruchirappalli. Since then, I have worked across Philips, Ibibo / Goibibo, VmLogix, Citrix, Flipkart and Sarvam. I have also contributed to OpenStack, working on the layer that connects it to hypervisors, primarily VMware.</p>
       <p>The common thread has been a desire to understand systems deeply enough to know not just how to build them, but why they behave the way they do. I am interested in the uncomfortable details: scheduling, contention, memory, storage, network paths, failure modes, cost and the assumptions hidden inside abstractions.</p>
       <h2>How I think about engineering</h2>
       <p>Start with the mechanics. Understand the constraints. Measure the system under realistic conditions. Make trade-offs explicit. Keep the design no more complicated than the problem demands.</p>
@@ -27,5 +27,5 @@ import { career, site } from '../data';
       <div class="aside-block"><p class="eyebrow">ELSEWHERE</p><p><a href="https://github.com/neerajkoul" target="_blank" rel="noreferrer">GitHub ↗</a></p>{site.linkedin && <p><a href={site.linkedin} target="_blank" rel="noreferrer">LinkedIn ↗</a></p>}</div>
     </aside>
   </section>
-  <section class="timeline-section"><div class="shell section"><SectionHeading eyebrow="THE JOURNEY" title="Different layers of the stack." description="A career told through the kinds of systems and problems encountered along the way." /><div class="timeline">{career.map((item, index) => <div class="timeline-item"><span class="timeline-index">0{index + 1}</span><div><h3>{item.company}</h3><p class="timeline-area">{item.area}</p><p>{item.note}</p></div></div>)}</div></div></section>
+  <section class="timeline-section"><div class="shell section"><SectionHeading eyebrow="EXPERIENCE" title="Across different layers of the stack." description="Selected organisations and technical contributions across software products, virtualisation, cloud infrastructure and internet platforms." /><div class="timeline">{career.map((item, index) => <div class="timeline-item"><div><h3>{item.company}</h3><p class="timeline-area">{item.area}</p><p>{item.note}</p></div></div>)}</div></div></section>
 </BaseLayout>

@@ -1,33 +1,18 @@
 ---
 title: CPU Requests, Limits & Runtime Parallelism
-description: CPU Requests, Limits & Runtime…
+description: How the kernel enforces Kubernetes CPU settings, why runtimes misread them, and three coherent strategies for using your cores effectively.
 pubDate: '2026-08-01'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 33 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/cpu-requests-limits-and-runtime-parallelism.svg
-sourceUrl: https://www.linkedin.com/pulse/cpu-requests-limits-runtime-parallelism-neeraj-koul-19roc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQELocVW4ezbWg
-- https://media.licdn.com/dms/image/v2/D5612AQFR8luogQtwnQ/article-inline_image-shrink_1500_2232/B56Z..ZeCjJgAQ-/0/1785605776582?e=1796860800&v=beta&t=NrE17dDvLPf1HbPzAgKyEXL6dUZcuvUbmHLcx9AHpPM
-- https://media.licdn.com/dms/image/v2/D5612AQFp-5YE7qhXmw/article-inline_image-shrink_1500_2232/B56Z..Z8dyIMAQ-/0/1785605901495?e=1796860800&v=beta&t=o3_CAUTwhhpkHLqact_UJRuJU9eg8GgpF226HVL39KQ
-- https://media.licdn.com/dms/image/v2/D5612AQG-0lVLZfk0iA/article-inline_image-shrink_1500_2232/B56Z..aOhGG8AY-/0/1785605974691?e=1796860800&v=beta&t=we2meVFy8rZW9LOtLLZZJeOrntB3j8UrOeolnxx4TzE
-- https://media.licdn.com/dms/image/v2/D5612AQHfCX1gSEWhjg/article-inline_image-shrink_1500_2232/B56Z..bSzrGUAQ-/0/1785606254457?e=1796860800&v=beta&t=bDHTJnIFO-NRfU9Fw1A1fKdKYnY4z2ksVU_3K9CPa0o
-- https://media.licdn.com/dms/image/v2/D5612AQGRVS9xYFMEPA/article-inline_image-shrink_1500_2232/B56Z..bs.1GQAQ-/0/1785606361489?e=1796860800&v=beta&t=oEwaMgC8GEr_L7ZqvIIQiM8HK-Lh-qjb1xFjHcRDFyI
-- https://media.licdn.com/dms/image/v2/D5612AQFvBpU4y0odhA/article-inline_image-shrink_1500_2232/B56Z..b_mqHAAQ-/0/1785606438062?e=1796860800&v=beta&t=3Te0CuYkWDMO_oiNMNGSctljJihOD2GWUi1jwdx9GXw
-- https://media.licdn.com/dms/image/v2/D5612AQHGc49qZeJYkQ/article-inline_image-shrink_1500_2232/B56Z..cJtUKwAQ-/0/1785606479760?e=1796860800&v=beta&t=-zRcu8pXwm4lF3tqd3u33khOOybeG02jM7RR6fdB718
-- https://media.licdn.com/dms/image/v2/D5612AQFW9f0p-T2yeQ/article-inline_image-shrink_1500_2232/B56Z..cXaFKYAQ-/0/1785606535222?e=1796860800&v=beta&t=sYpC7vju1i0yLZW3A6-sCLolm3OrS7ix6myl6XmhyDQ
-- https://media.licdn.com/dms/image/v2/D5612AQE5lOviRF3gNg/article-inline_image-shrink_1500_2232/B56Z..cf0bGsAQ-/0/1785606569762?e=1796860800&v=beta&t=PEnpdJ2InLaYnYJlSWOIL3apdFEdrfU8AzLOtwcRrpA
-- https://media.licdn.com/dms/image/v2/D5612AQEekyKQCaxMcw/article-inline_image-shrink_1500_2232/B56Z..cj9yG0AQ-/0/1785606586743?e=1796860800&v=beta&t=xGDV4HSeWT5xiHSBBULNApJY7IXcjkAuocir0vX-sL8
-- https://media.licdn.com/dms/image/v2/D5612AQGz888CecrPHA/article-inline_image-shrink_1500_2232/B56Z..cuVtG0AU-/0/1785606629345?e=1796860800&v=beta&t=vkCY0mnM2nqEWmsqpO0sCdCwpYvfIhLofh8rzdpwGWg
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQELocVW4ezbWg)
-
-# [CPU Requests, Limits & Runtime Parallelism](https://www.linkedin.com/pulse/cpu-requests-limits-runtime-parallelism-neeraj-koul-19roc)
+# CPU Requests, Limits & Runtime Parallelism
 
 ---
 
@@ -37,7 +22,7 @@ sourceImages:
 
 ## The Two Ceilings
 
-*Removing CPU limits doesn't make a pod faster by itself - your runtime has its own ceiling. This doc walks the whole chain in plain language: what the kernel enforces, how each language runtime decides how many threads to run, what daemon pods need, and how to keep only the alerts that come with an action.*
+*Removing CPU limits doesn't make a pod faster by itself - your runtime has its own ceiling. This doc walks the whole chain in plain language: what the kernel enforces, how each language runtime decides how much parallel execution to allow, what daemon pods need, and how to keep only the alerts that come with an action.*
 
 ---
 
@@ -65,13 +50,13 @@ Any dev on the team who has to fill in resources: in a pod spec, or who gets pag
 
 Kubernetes doesn't enforce CPU settings itself. It translates your two YAML fields into two *completely different* Linux mechanisms. Almost every confusion in this area comes from treating them as one thing ("my CPU setting") when they are two:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFR8luogQtwnQ/article-inline_image-shrink_1500_2232/B56Z..ZeCjJgAQ-/0/1785605776582?e=1796860800&v=beta&t=NrE17dDvLPf1HbPzAgKyEXL6dUZcuvUbmHLcx9AHpPM)
+![Diagram accompanying 1. The two dials: what requests and limits actually are](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-003.webp)
 
 ---
 
 ### The one-sentence version
 
-The request decides ***who wins a fight***. The limit decides ***how much you may eat even when there is no fight***. A pod getting throttled on an idle node is not a bug — that is exactly what a limit is.
+The request influences a container's **relative CPU weight when it competes with sibling cgroups**. It is also used by the scheduler when placing Pods. It is not a reservation of CPU time or a guaranteed minimum share. The limit is a hard ceiling on CPU time, including when the node has idle capacity. A pod getting throttled on an otherwise idle node is therefore possible: the limit still applies.
 
 ---
 
@@ -79,11 +64,89 @@ The request decides ***who wins a fight***. The limit decides ***how much you ma
 
 The kubelet writes these files when it creates the container. You can read them from inside any pod:
 
+```text
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.max
+220000 100000     # limits.cpu: 2200m -> budget of 220ms CPU-time per 100ms window
+                  # (that's what "2.2 cores" means, mechanically)
+
+$ kubectl exec -it no-limit-pod -- cat /sys/fs/cgroup/cpu.max
+max 100000        # no limit set. "max" in the first slot = the budget is
+                  # DISARMED; the freeze in sec 2 can never happen here.
+                  # The 100000 is just the window size, doing nothing.
+                  # Only the request (cpu.weight) governs this pod now.
+
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.weight
+20                # requests.cpu: 500m, converted. The conversion, spelled out:
+                  #
+                  # Step 1: millicores -> shares (the old cgroup v1 unit)
+                  #   shares = millicores * 1024 / 1000        500m -> 512
+                  #
+                  # Step 2: shares -> weight (cgroup v2 uses a different scale)
+                  #   v1 shares run from 2 to 262144   (length of scale: 262142)
+                  #   v2 weights run from 1 to 10000   (length of scale: 9999)
+                  #
+                  #   weight = 1 + (shares - 2) * 9999 / 262142
+                  #          = 1 + (512 - 2)   * 9999 / 262142  ≈  20
+                  #
+                  # The 9999 and 262142 are nothing deep -- they are just the
+                  # LENGTHS of the two scales (10000-1 and 262144-2). The
+                  # formula slides a point from the old ruler onto the new one,
+                  # keeping its relative position: the smallest share (2) lands
+                  # on the smallest weight (1), the biggest (262144) lands on
+                  # 10000, and every ratio between pods is preserved -- which
+                  # is all that matters, because weight is purely relative.
+
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.stat
+nr_periods 412331         # how many 100ms windows have passed
+nr_throttled 90114        # in how many of them this pod was FROZEN  <-- key number
+throttled_usec 5512334211 # total time spent frozen
+```
+
+
+
+```bash
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.max
+220000 100000     # limits.cpu: 2200m -> budget of 220ms CPU-time per 100ms window
+                  # (that's what "2.2 cores" means, mechanically)
+
+$ kubectl exec -it no-limit-pod -- cat /sys/fs/cgroup/cpu.max
+max 100000        # no limit set. "max" in the first slot = the budget is
+                  # DISARMED; the freeze in sec 2 can never happen here.
+                  # The 100000 is just the window size, doing nothing.
+                  # The request-derived `cpu.weight` influences its relative share when it competes with sibling cgroups; it does not reserve a fixed amount of CPU.
+
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.weight
+20                # requests.cpu: 500m, converted. This is a relative weight, not a 500m reservation. The conversion:
+                  #
+                  # Step 1: millicores -> shares (the old cgroup v1 unit)
+                  #   shares = millicores * 1024 / 1000        500m -> 512
+                  #
+                  # Step 2: shares -> weight (cgroup v2 uses a different scale)
+                  #   v1 shares run from 2 to 262144   (length of scale: 262142)
+                  #   v2 weights run from 1 to 10000   (length of scale: 9999)
+                  #
+                  #   weight = 1 + (shares - 2) * 9999 / 262142
+                  #          = 1 + (512 - 2)   * 9999 / 262142  ≈  20
+                  #
+                  # The 9999 and 262142 are nothing deep -- they are just the
+                  # LENGTHS of the two scales (10000-1 and 262144-2). The
+                  # formula maps the endpoints and preserves the ordering of
+                  # the scale. This integer mapping does not preserve every
+                  # ratio exactly. The OCI runtime implements the conversion;
+                  # check the runtime/version on your nodes before treating
+                  # the displayed value as a universal constant.
+
+$ kubectl exec -it my-pod -- cat /sys/fs/cgroup/cpu.stat
+nr_periods 412331         # how many 100ms windows have passed
+nr_throttled 90114        # in how many of them this pod was FROZEN  <-- key number
+throttled_usec 5512334211 # total time spent frozen
+```
+
 ---
 
 ### 1.2 - Why "no CPU limit" is a defensible choice — and "no memory limit" never is
 
-The usual fear: "without a limit, one pod will eat the node." For CPU, the request already answers that fear. If the node is idle, a bursting pod costs nobody anything — those cycles were being wasted. If the node gets busy, the kernel splits CPU *in proportion to requests*: a pod that requested 2 cores gets twice the share of a pod that requested 1. You can borrow idle capacity, but you can never push a neighbour below what it asked for.
+The usual fear: "without a limit, one pod will eat the node." For CPU, the request already answers that fear. If the node is idle, a bursting pod costs nobody anything — those cycles were being wasted. If the node gets busy, Linux uses the CPU weights derived from requests to divide execution time among competing cgroups in the relevant hierarchy. In a simple two-cgroup comparison, a 2-CPU request has roughly twice the weight of a 1-CPU request. That is a relative share, not a hard floor: requests do not reserve physical CPU time, and the actual result depends on the other runnable cgroups and the cgroup hierarchy. A workload can therefore receive less CPU than its request when the node is heavily contended.
 
 ---
 
@@ -91,7 +154,7 @@ The usual fear: "without a limit, one pod will eat the node." For CPU, the reque
 
 CPU can be shared out microsecond by microsecond. Memory cannot: once RAM is handed out, the kernel can't smoothly take it back — it can only kill something (§6). So: skipping the CPU limit is a strategy. Skipping the memory limit is an outage. **Always set a memory limit**, and usually memory request == memory limit.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFp-5YE7qhXmw/article-inline_image-shrink_1500_2232/B56Z..Z8dyIMAQ-/0/1785605901495?e=1796860800&v=beta&t=o3_CAUTwhhpkHLqact_UJRuJU9eg8GgpF226HVL39KQ)
+![Diagram accompanying 1.2 - Why "no CPU limit" is a defensible choice — and "no memory limit" never is](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-004.webp)
 
 Two YAML fields, two unrelated kernel mechanisms. Everything below follows from this picture.
 
@@ -113,22 +176,47 @@ Say **limits.cpu: 1,** so the budget is 100ms of CPU-time per 100ms window. The 
 
 ---
 
-### 2.2 - The bad case: 8 threads, 1 core of budget
+### 2.2 - The bad case: 8-way Go parallelism, 1 core of quota
 
-A Go service with GOMAXPROCS=8 (it saw the node's cores, not the limit — §3 explains how that happens) inside limits.cpu: 1. Traffic arrives, all 8 threads get busy at t=0:
+A Go service with GOMAXPROCS=8 (it saw more parallelism than the quota can sustain — §3 explains the runtime behaviour) inside limits.cpu: 1. Traffic arrives and eight Go Ps can execute CPU-bound goroutines concurrently:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQG-0lVLZfk0iA/article-inline_image-shrink_1500_2232/B56Z..aOhGG8AY-/0/1785605974691?e=1796860800&v=beta&t=we2meVFy8rZW9LOtLLZZJeOrntB3j8UrOeolnxx4TzE)
+![Diagram accompanying 2.2 - The bad case: 8 threads, 1 core of budget](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-005.webp)
 
 - **Average CPU looks fine.** If traffic is bursty and the pod is only hot 40% of the time, the utilisation graph reads 0.4 cores of a 1-core limit. Nothing looks wrong.
 - **Latency is destroyed.** A request arriving at t=13ms waits ~87ms before its handler runs a single line of code. That's the p99.
 
+```text
+T1  ████████████████████████  runs all 100ms  -> spends 100ms
+T2  ████████████████████████  runs all 100ms  -> spends 100ms
+                                 total spent:    200ms
+                                 budget refill:  200ms per window
+
+Worst-case spend  =  budget.  The tank never runs dry mid-window,
+so the freeze mechanism simply has nothing to trigger on.
+(In practice leave a small margin on top for background work --
+that's sec 4.2's trick 2. But the core math is this simple.)
+```
+
+
+
 ---
 
-### 2.3 - The good case: 2 threads, 2 cores of budget — why it can never freeze
+### 2.3 - The aligned case: 2-way Go parallelism with a 2-core quota
 
-Now flip it. Same window mechanics, but the thread count matches the budget: limits.cpu: 2 and exactly 2 threads. The pod needs at most 200ms of CPU-time per 100ms window — and the budget refills 200ms every window. Spending can never outrun refilling:
+Now flip it. Same window mechanics, but the parallelism matches the CPU budget: limits.cpu: 2 and exactly 2 units of Go parallelism. The pod needs at most 200ms of CPU-time per 100ms window — and the budget refills 200ms every window. Spending can never outrun refilling:
 
-**WHAT IT SHOWS:** one 100ms window, budget = 200ms (limits.cpu: 2), 2 threads, both busy the whole time — the worst these threads can do
+**WHAT IT SHOWS:** one 100ms window, budget = 200ms (limits.cpu: 2), two Go execution streams busy throughout the window
+
+```text
+T1  ████████████████████████  runs all 100ms  -> spends 100ms
+T2  ████████████████████████  runs all 100ms  -> spends 100ms
+                                 total spent:    200ms
+                                 budget refill:  200ms per window
+
+Application CPU spend is approximately the quota in this simplified example.
+Background runtime work, sidecars or extra runnable work can push the cgroup
+above that budget, so the margin discussed in §5.3 may still be necessary.
+```
 
 One more thing this picture explains: **why this pod can keep at most 2 of a 64-core machine busy.** A thread runs on one core at a time. Two threads therefore *occupy* at most two cores at any instant — the other 62 cores are unreachable not because the kernel forbids them, but because the process has nothing to put on them. That's the "second ceiling", and it's the whole subject of §3.
 
@@ -146,16 +234,16 @@ One more thing this picture explains: **why this pod can keep at most 2 of a 64-
 
 Here is the moment that motivated this whole document. You read §2, got convinced, and removed the CPU limit. You check the kernel: cpu.max says max 100000 — budget disarmed, the freeze is impossible. The node has 60 idle cores. You send load and watch the pod... and it sits **flat at 2.0 cores**, latency climbing, while the node does nothing.
 
-Nothing in the kernel is stopping it. **The runtime is.** The process runs GOMAXPROCS=2. Two threads can occupy two cores. Full stop.
+Nothing in the kernel is stopping it. **The runtime is.** The process runs with GOMAXPROCS=2. That allows at most two Go Ps to execute Go code simultaneously. It does not mean the process has only two OS threads; the runtime may create more threads for syscalls, scheduling and runtime work.
 
 ---
 
 ### The core idea of this document
 
-A pod's CPU use has **two ceilings**, and the lower one always wins:
+A pod's CPU use is shaped by **two ceilings**, and the tighter one constrains execution:
 
 - **Ceiling 1 — the kernel's:** cpu.max. How much CPU you are *allowed* to use. Set by limits.cpu; removed by removing the limit.
-- **Ceiling 2 — the runtime's:** the thread count. How much CPU your process is *able* to use. One thread = one core, ten threads = ten cores, no matter what the kernel would permit. Removing limits lifts ceiling 1 only. If you don't also tune ceiling 2, "no limits" changes nothing.
+- **Ceiling 2 — the runtime's:** its configured parallelism and worker concurrency. This controls how much CPU work the application can issue concurrently; it is not necessarily the OS thread count. Removing limits lifts ceiling 1 only. If you don't also tune ceiling 2, "no limits" changes nothing.
 
 ---
 
@@ -172,17 +260,72 @@ Node:
 
 **WHAT IT SHOWS:** which cores this pod can occupy at any instant, and where the queued work actually sits
 
+```text
+node cores:   [T1][T2][ .......... 62 idle cores .......... ]
+
+kernel ceiling:  none ("max 100000")  ->  would happily allow all 64
+runtime ceiling: 2 threads            ->  can OCCUPY at most 2 cores
+
+Incoming work doesn't spill onto the idle cores. It queues INSIDE the
+process (Go's run queue of ready goroutines, gunicorn's socket backlog),
+waiting for one of the 2 threads to free up.
+```
+
+
+
+```text
+logical CPUs visible to process: [T1][T2][ .......... 62 idle CPUs .......... ]
+
+kernel ceiling:  none ("max 100000")  ->  would happily allow all 64
+runtime ceiling: GOMAXPROCS=2          ->  at most 2 Go Ps execute Go code at once
+
+Incoming work doesn't spill onto the idle cores. It queues INSIDE the
+process (Go's run queue of ready goroutines, gunicorn's socket backlog),
+waiting for one of the 2 threads to free up.
+```
+
 Two things make this failure sneaky. First, **Kubernetes cannot see the queue** — it lives inside the process, so no pod metric goes red. Second, even PSI (§8.3) stays quiet: the kernel sees 2 threads that are being scheduled just fine. The only visible symptom is latency, and latency gets blamed on the code. If you meant the pod to burst, ceiling 2 is where the burst permission actually lives: GOMAXPROCS=3 or 4, not just a deleted limit line.
 
+```text
+fair share  = 2 cores' worth = 200ms of CPU-time per 100ms window
+threads     = 64, all wanting to run
+per thread  = 200ms / 64  ≈  3ms of running per window
+
+T1   ▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   ~3ms run, ~97ms wait
+T2   ░░░▓░░░░░░░░░░░░░░░░░░░░░░░░░
+T3   ░░░░░▓░░░░░░░░░░░░░░░░░░░░░░░
+...                                   × 64 threads
+
+nr_throttled: 0   <-- important! This is NOT the sec-2 freeze.
+There is no budget here, so nothing "throttles". This is starvation
+by fair-sharing: every thread crawls, each gets kicked off the core
+before finishing anything, caches go cold on every switch.
+```
+
+
+
 ---
 
-### 3.2 - Scenario two: ceiling 2 too high — 64 threads fighting for 2 cores' worth
+### 3.2 - Scenario two: ceiling 2 too high — 64-way Go parallelism competing for a 2-CPU weighted share
 
-Now the opposite mistake. Same pod, but nobody set the env var, so the runtime saw the node: GOMAXPROCS=64. On an idle node this actually flies — 64 threads, 64 cores, nothing pushes back. Then the node fills up, contention starts, and the request becomes what it always was: the pod's **fair share**. Requests total 2 cores → the pod is entitled to 2 cores' *worth of time*:
+Now the opposite mistake. Same pod, but nobody set the env var, so the runtime saw all 64 logical CPUs available to the process: GOMAXPROCS=64. On an idle 64-logical-CPU node this may run well — up to 64 Go Ps can execute Go code simultaneously, with OS threads scheduled beneath them. Then the node fills up, contention starts, and the request becomes what it always was: the pod's **fair share**. To make the arithmetic concrete, assume this pod's relative weight works out to about 2 CPUs' worth of service in this particular contention group. That is an illustrative share, not a Kubernetes guarantee:
 
 ---
 
-**WHAT IT SHOWS:** the fair-share math when 64 threads share a 2-core entitlement on a busy node
+**WHAT IT SHOWS:** an illustrative fair-share calculation when 64 runnable CPU tasks compete for a group receiving 2 CPU-equivalents
+
+```text
+assumed group share = 2 CPU-equivalents = 200ms CPU-time per 100ms window
+runnable tasks      = 64, all wanting CPU
+average service     = 200ms / 64 ≈ 3.125ms CPU-time per task per window
+
+T1   ▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░   ~3ms CPU service on average
+T2   ░░░▓░░░░░░░░░░░░░░░░░░░░░░░░░
+T3   ░░░░░▓░░░░░░░░░░░░░░░░░░░░░░░
+...                                   × 64 runnable tasks
+nr_throttled: 0   <-- important! This is NOT the sec-2 freeze.
+There is no CFS quota here, so `nr_throttled` need not increase. The contention is from relative CPU weights and runnable demand: tasks receive less CPU service and wait longer. This is not a claim that each task runs for exactly 3ms or that every context switch evicts its cache.
+```
 
 Same total CPU as 2 clean threads, radically worse latency — and it's invisible to throttle metrics because no limit exists. The counter that *does* see it is PSI (§8.3): the pod's tasks spend ~97% of their time waiting, and PSI is literally the measurement of time-spent-waiting. This scenario is also why "just remove limits everywhere" without step 2 of the routine (§4.7) trades one failure mode for a quieter one.
 
@@ -190,25 +333,37 @@ Same total CPU as 2 clean threads, radically worse latency — and it's invisibl
 
 ### Warn — with no limit, every runtime sees NODE cores
 
-Scenario two is the default, not the exception, because when there is no limit there is nothing in the cgroup for a runtime to read except the request — **and no runtime reads the request.** Not Go (any version, with or without automaxprocs), not the JVM today, not Python, not Node, not .NET. They all fall back to counting the node's cores. The one exception in history proves the point: the JVM up to JDK 18 *did* fall back to the request, and it was removed in JDK 19 for producing absurd results (§4.4). If you've seen a Go pod whose GOMAXPROCS matched its request with no limit set, open the manifest — there's a Downward API line doing it explicitly. Which is exactly right, and it's the very next section.
+Scenario two is the default, not the exception, because when there is no limit there is nothing in the cgroup for a runtime to read except the request — **and a CPU request is not a CPU quota.** A runtime cannot infer a hard CPU ceiling from the request unless the platform explicitly passes that value to it. Go 1.25 and later can use a Linux cgroup CPU quota when selecting the default GOMAXPROCS, but when there is no quota they do not derive GOMAXPROCS from the Kubernetes request. Other runtimes have their own container-awareness and version-specific behaviour; do not assume they all detect the node's CPU count in the same way. The JVM's container-awareness also changed across JDK releases; check the exact JDK version and container support rather than relying on a historical rule. If you've seen a Go pod whose GOMAXPROCS matched its request with no limit set, open the manifest — there's a Downward API line doing it explicitly. Which is exactly right, and it's the very next section.
 
 ---
 
 ## 4. Runtime by runtime: tuning the second ceiling
 
-This section is the practical core: how each runtime picks its thread count, what that number secretly controls beyond your workers, the two fractional tricks, and the routine that makes it all stick. Plain language throughout — but real detail, because the differences between runtimes are exactly where pods go wrong.
+This section is the practical core: how each runtime sets its parallelism, what that number secretly controls beyond your workers, the two fractional tricks, and the routine that makes it all stick. Plain language throughout — but real detail, because the differences between runtimes are exactly where pods go wrong.
 
 ---
 
-### 4.1 - The behaviour you actually want: threads follow the request
+### 4.1 - The behaviour you actually want: parallelism follows the request
 
-Think about what the sane default *should* be for a normal service with no limit: the thread count should come from the **request**. The request is the honest statement of what the pod needs. It's the share the pod is guaranteed when the node gets busy. Sizing threads from it means the pod runs clean under contention and can still lean a little into idle capacity. No runtime does this by itself — but one block of YAML makes it true, permanently, on every version of everything:
+Think about what the sane default *should* be for a normal service with no limit: the runtime parallelism should be chosen with the **request** as an input. The request is the honest statement of what the pod needs. It is a relative scheduling weight under contention, not a guaranteed share. Choosing parallelism from it means the pod runs more predictably under contention and can still lean a little into idle capacity. No runtime does this by itself — but one block of YAML makes it true, permanently, on every version of everything:
 
 ---
 
 **WHO READS IT:** the kubelet fills the env var at pod start; the runtime reads the env var · **WHEN:** pod creation · **WHERE:** the deployment manifest. Works for any runtime's env var — swap the name
 
-Now the request is the single source of truth. Raise the request in a capacity review, and the thread count follows in the same deploy — no second place to forget. Want one core of burst headroom on idle nodes instead? Set the env var to a plain number, request + 1. Either way: **the number lives in the manifest, next to the resources block it must agree with**, where a reviewer sees both in one diff.
+```text
+env:
+  - name: GOMAXPROCS               # Go. For others, same pattern:
+    valueFrom:                     #   JVM   -> feed -XX:ActiveProcessorCount
+      resourceFieldRef:            #   Python-> name it WEB_WORKERS
+        resource: requests.cpu     #   Rust  -> TOKIO_WORKER_THREADS
+        divisor: "1"               #   .NET  -> DOTNET_PROCESSOR_COUNT
+        # divisor "1" = whole cores, ROUNDED UP: 500m -> 1, 2500m -> 3
+```
+
+
+
+Now the request is the single source of truth for this chosen runtime setting. Raise the request in a capacity review, and the configured parallelism follows in the same deploy — no second place to forget. Want one core of burst headroom on idle nodes instead? Set the env var to a plain number, request + 1. Either way: **the number lives in the manifest, next to the resources block it must agree with**, where a reviewer sees both in one diff.
 
 ---
 
@@ -218,7 +373,7 @@ Now the request is the single source of truth. Raise the request in a capacity r
 
 **N = the CPU request, rounded up.** Add +1 only if you deliberately want burst on idle nodes (§3.1). That's the whole decision for most services. The table below is the per-runtime spelling of the same rule, plus the two honest exceptions.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHfCX1gSEWhjg/article-inline_image-shrink_1500_2232/B56Z..bSzrGUAQ-/0/1785606254457?e=1796860800&v=beta&t=bDHTJnIFO-NRfU9Fw1A1fKdKYnY4z2ksVU_3K9CPa0o)
+![Diagram accompanying So what number do I actually set?](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-006.webp)
 
 The shape of the exceptions is worth understanding: the rule "threads ≤ budget" is really about threads that *burn CPU*. Threads that mostly *wait* (IO workers, the libuv pool) barely spend budget, so you can run more of them. If in doubt, start at ceil(request), watch latency and PSI, and raise deliberately.
 
@@ -232,13 +387,31 @@ When a limit exists and a runtime detects it, the detected value is usually a fr
 
 ### Trick 1 — round-UP detectors: the fraction buys an extra thread
 
-Detectors that round up: Go 1.25's built-in logic, the JVM, .NET. Here limits.cpu: 1 gives 1 thread — but limits.cpu: 1100m gives **2 threads**, because ceil(1.1) = 2. You bought a whole extra thread for 100m of budget.
+Detectors that round up: Go 1.25's built-in logic, the JVM, .NET. For Go 1.25, a 1.1-CPU quota produces **2 Ps** because the fractional quota is rounded up. Note that Go 1.25 also has a minimum default of 2 when at least 2 logical CPUs are available to the process, so a 1-CPU quota does not necessarily mean GOMAXPROCS=1. You bought a whole extra thread for 100m of budget.
 
-Why you'd want it: a single-threaded process is fragile in ways that have nothing to do with throughput. One slow task blocks everything queued behind it. GC and request handling can't overlap. If the one thread parks in a syscall, the whole process is momentarily dead — nothing else can be picked up. Two threads means two things can genuinely happen at once. The honest cost: if *both* threads go fully busy, that's 2 cores of burn on a 1.1-core budget — running 55% of the time, frozen up to ~45ms per window (§2's math). So this trick suits bursty work — "mostly one core's worth, but never single-threaded" — and is wrong for sustained-hot work. Telling detail: Go 1.25 refuses to go below 2 threads on *any* limit. The runtime authors looked at this exact trade and made it for you.
+Why you'd want it: a single-threaded process is fragile in ways that have nothing to do with throughput. One slow task blocks everything queued behind it. GC and request handling can't overlap. If the one thread parks in a syscall, the whole process is momentarily dead — nothing else can be picked up. Two threads means two things can genuinely happen at once. The honest cost: if *both* threads go fully busy, that's 2 cores of burn on a 1.1-core budget — running 55% of the time, frozen up to ~45ms per window (§2's math). So this trick suits bursty work — "mostly one core's worth, but never single-threaded" — and is wrong for sustained-hot work. Telling detail: Go 1.25's default GOMAXPROCS has a minimum of 2 when at least two logical CPUs are available to the process, even when a fractional or one-CPU cgroup quota would otherwise round lower. This is a runtime default, not a guarantee that two CPUs' worth of quota exists. An explicitly set GOMAXPROCS can override the default.
 
 ---
 
 **WHAT IT SHOWS:** limits.cpu: 1100m under a round-up detector → 2 threads on a 110ms budget
+
+```text
+Typical case (bursty -- one thread busy, one helping occasionally):
+T1 ████████████████████████████  100ms
+T2 ██·····██·······██··········   ~8ms
+   spend ~108ms <= 110ms budget  ->  no freeze, and you were
+                                     never single-threaded
+
+Worst case (both threads fully hot):
+      0ms                55ms                 100ms
+T1    ███████████████████|
+T2    ███████████████████|  [---- FROZEN 45ms ----]
+      spend 2ms per 1ms -> 110ms budget gone at t=55ms
+That worst case is the price. Fine for bursty work, wrong for
+work that is hot all the time.
+```
+
+
 
 ### Trick 2 — round-DOWN detectors: the fraction buys headroom
 
@@ -248,6 +421,19 @@ Detectors that round down: the popular automaxprocs Go library. Here limits.cpu:
 
 **WHAT IT SHOWS:** limits.cpu: 2200m under a round-down detector → 2 threads on a 220ms budget
 
+```text
+T1 ████████████████████████████  100ms   (worker, fully hot)
+T2 ████████████████████████████  100ms   (worker, fully hot)
+BG ▒▒·····▒·····▒▒··············  ~10ms   (GC assist, poller, probes)
+
+   spend ~210ms  <=  220ms budget  ->  never freezes,
+                                       ~10ms of margin left over
+Without the fraction (limit exactly 2), the BG nibble alone would
+tip the pod over the budget and freeze the two workers mid-request.
+```
+
+
+
 ---
 
 ### The same pod spec, three outcomes
@@ -256,17 +442,37 @@ Watch what one manifest does under three toolchains — this is the trap in slow
 
 **WHAT IT SHOWS:** one pod spec, limits.cpu: 2200m, three Go configurations · **WHY IT'S NASTY:** the failure appears after a routine toolchain bump, with zero YAML changes
 
+```text
+# Config 1: Go 1.24 + automaxprocs, no env var   [trick 2, working]
+#   GOMAXPROCS = floor(2.2) = 2
+#   max burn 2.0 + background nibble <= 2.2 budget  ->  never freezes.
+
+# Config 2: same code, image rebuilt on Go 1.25   [the silent flip]
+#   GOMAXPROCS = ceil(2.2) = 3
+#   3 hot threads on a 2.2 budget -> running 73% of the time,
+#   frozen up to ~27ms per window -> p99 regression, no YAML change,
+#   no code change. Just a compiler bump.
+
+# Config 3: env GOMAXPROCS=2, same limit          [version-proof]
+#   Identical behaviour on every toolchain, and the intent is readable
+#   in the manifest instead of hidden in a rounding direction.
+```
+
+
+
 ---
 
 **Warn — the moral**
 
-The fraction is a real tool, but only when *you* apply it: pick the thread count N first, then set the limit to N plus a deliberate margin (§5.3). Relying on a detector's rounding to produce the trick means your latency profile is decided by whichever direction your toolchain rounds this quarter.
+The fraction is a real tool, but only when *you* apply it: pick the runtime parallelism N first, then set the limit to N plus a deliberate margin (§5.3). Relying on a detector's rounding to produce the trick means your latency profile is decided by whichever direction your toolchain rounds this quarter.
 
 ---
 
 ### 4.3 - Go
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGRVS9xYFMEPA/article-inline_image-shrink_1500_2232/B56Z..bs.1GQAQ-/0/1785606361489?e=1796860800&v=beta&t=oEwaMgC8GEr_L7ZqvIIQiM8HK-Lh-qjb1xFjHcRDFyI)
+![Diagram accompanying 4.3 - Go](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-007.webp)
+
+**Terminology matters:** `GOMAXPROCS` is the maximum number of Go Ps that may execute Go code simultaneously. It is not a count of OS threads. The Go runtime may create more OS threads for scheduling, syscalls and other runtime work.
 
 One consequence worth spelling out: **GOMAXPROCS doesn't just size your workers — it sizes the garbage collector.** The GC's background workers target about a quarter of GOMAXPROCS, and GC "assist" work scales with allocation pressure per thread. An oversized GOMAXPROCS therefore inflates the GC's own claim on your CPU budget — and it does so hardest when you're allocating heavily, which is exactly when you can least afford surprise freezes. A wrong thread count is wrong twice.
 
@@ -276,25 +482,87 @@ Make every Go service print its decision at startup — this one log line ends e
 
 **WHO CALLS IT:** main(), first thing · **WHEN:** once per process start · **WHERE:** inside the container, reading its own cgroup files
 
+```text
+func logWhatTheRuntimeDetected() {
+	// 1. The number that matters. GOMAXPROCS(0) = "read, don't change".
+	fmt.Printf("GOMAXPROCS: %d\n", runtime.GOMAXPROCS(0))
+
+	// 2. What the machine has. If these two are EQUAL inside a small pod
+	//    on a big node, detection did NOT happen -- you're on node cores.
+	//    That is the bug this line exists to catch.
+	fmt.Printf("NumCPU (node cores): %d\n", runtime.NumCPU())
+
+	// 3. The kernel's side of the story.
+	quotaFileContent, err := os.ReadFile("/sys/fs/cgroup/cpu.max")
+	if err != nil {
+		fmt.Printf("could not read cpu.max: %v\n", err)
+		return
+	}
+	// "220000 100000" -> 2.2 cores of budget.
+	// "max 100000"    -> no limit; only ceiling 2 applies to this pod.
+	fmt.Printf("cpu.max: %s", quotaFileContent)
+}
+```
+
+
+
 ---
+
+```go
+func logWhatTheRuntimeDetected() {
+    // 1. The number that matters. GOMAXPROCS(0) = "read, don't change".
+    fmt.Printf("GOMAXPROCS: %d\\n", runtime.GOMAXPROCS(0))
+
+    // 2. Logical CPUs available to this process at startup. This is affected
+    //    by the process's CPU affinity mask; it is NOT a reliable count of
+    //    physical cores or all CPUs in the Kubernetes node.
+    fmt.Printf("NumCPU (logical CPUs available): %d\\n", runtime.NumCPU())
+
+    // 3. The kernel's side of the story.
+    quotaFileContent, err := os.ReadFile("/sys/fs/cgroup/cpu.max")
+    if err != nil {
+        fmt.Printf("could not read cpu.max: %v\\n", err)
+        return
+    }
+    // "220000 100000" -> 2.2 cores of budget.
+    // "max 100000"    -> no limit; only ceiling 2 applies to this pod.
+    fmt.Printf("cpu.max: %s", quotaFileContent)
+}
+```
 
 ### 4.4 - JVM
 
 The JVM deserves extra care because its processor count is the most *load-bearing* number of any runtime. availableProcessors() is read by everything:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFvBpU4y0odhA/article-inline_image-shrink_1500_2232/B56Z..b_mqHAAQ-/0/1785606438062?e=1796860800&v=beta&t=3Te0CuYkWDMO_oiNMNGSctljJihOD2GWUi1jwdx9GXw)
+![Diagram accompanying 4.4 - JVM](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-008.webp)
 
 **WHO READS IT:** the JVM at start, via env — no image rebuild needed · **WHEN:** process start; the JVM reads it once and never re-checks · **WHERE:** pod spec env
+
+```yaml
+env:
+  - name: JAVA_TOOL_OPTIONS
+    value: "-XX:ActiveProcessorCount=2"
+# That one flag fixes GC threads, JIT threads, and commonPool in one move,
+# identically on every JDK version. If a stubborn library still misbehaves,
+# the belt-and-braces additions:
+#   -XX:ParallelGCThreads=2 -XX:CICompilerCount=2
+#   -Djava.util.concurrent.ForkJoinPool.common.parallelism=2
+# And log Runtime.getRuntime().availableProcessors() at startup,
+# same reason as the Go logger.
+```
+
+
 
 ### 
 
 ---
 
+
 ### 4.5 - Python
 
 Python looks safe ("the GIL means no parallelism anyway, right?") and is dangerous in both directions because parallelism hides in two separate layers:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHGc49qZeJYkQ/article-inline_image-shrink_1500_2232/B56Z..cJtUKwAQ-/0/1785606479760?e=1796860800&v=beta&t=-zRcu8pXwm4lF3tqd3u33khOOybeG02jM7RR6fdB718)
+![Diagram accompanying 4.5 - Python](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-009.webp)
 
 The classic meltdown is the two layers multiplied: the standard gunicorn formula workers = cpu\_count() \* 2 + 1 reads *node* cores — 129 workers on a 64-core node, in a pod that requested 2. Add unpinned BLAS and each of those workers starts up to 64 math threads: **thousands of threads sharing 2 cores' worth of weight.** Both layers must be pinned, separately.
 
@@ -304,45 +572,163 @@ The three lookups devs mix up, each answering a different question — plus the 
 
 **WHO CALLS IT:** service startup (log it), or a kubectl exec debug session · **WHEN:** startup / while diagnosing · **WHERE:** inside the container
 
+```text
+import os
+from pathlib import Path
+
+def read_cpu_budget_in_cores():
+    """Answers: 'how much CPU TIME may I burn per second?' -- the budget.
+    Returns cores as a float, or None when there is no limit."""
+    parts = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+    if parts[0] == "max":
+        return None                  # no limit: only ceiling 2 applies
+    quota_microseconds = int(parts[0])
+    period_microseconds = int(parts[1])
+    return quota_microseconds / period_microseconds   # 220000/100000 -> 2.2
+
+def read_throttle_count():
+    """Answers: 'am I being frozen RIGHT NOW?' -- sec 2's freeze counter.
+    Call twice a few seconds apart: if the number grew between calls,
+    you are living the sec 2 timeline at this very moment."""
+    for line in Path("/sys/fs/cgroup/cpu.stat").read_text().splitlines():
+        if line.startswith("nr_throttled"):
+            return int(line.split()[1])
+
+def log_what_python_can_see():
+    # Answers: "how many cores does the NODE have?"
+    # Never the right number to size anything from, inside a pod.
+    print("os.cpu_count():", os.cpu_count())
+
+    # Answers: "which cores am I ALLOWED TO TOUCH?" (pinning, sec 5.2)
+    # Still says nothing about the budget.
+    print("affinity cores:", len(os.sched_getaffinity(0)))
+
+    # Answers: the budget question -- the one this doc is about.
+    print("cgroup budget :", read_cpu_budget_in_cores())
+```
+
+
+
+```python
+import os
+from pathlib import Path
+
+def read_cpu_budget_in_cores():
+    """Answers: 'how much CPU TIME may I burn per second?' -- the budget.
+    Returns cores as a float, or None when there is no limit."""
+    parts = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+    if parts[0] == "max":
+        return None                  # no limit: only ceiling 2 applies
+    quota_microseconds = int(parts[0])
+    period_microseconds = int(parts[1])
+    return quota_microseconds / period_microseconds   # 220000/100000 -> 2.2
+
+def read_throttle_count():
+    """Answers: 'am I being frozen RIGHT NOW?' -- sec 2's freeze counter.
+    Call twice a few seconds apart: if the number grew between calls,
+    you are living the sec 2 timeline at this very moment."""
+    for line in Path("/sys/fs/cgroup/cpu.stat").read_text().splitlines():
+        if line.startswith("nr_throttled"):
+            return int(line.split()[1])
+
+def log_what_python_can_see():
+    print("os.cpu_count():", os.cpu_count())
+    print("affinity cores:", len(os.sched_getaffinity(0)))
+    print("cgroup budget :", read_cpu_budget_in_cores())
+```
+
 Sizing the web tier — the worker count comes from an env var the manifest controls, never a formula over cpu\_count():
 
 **WHO READS IT:** the gunicorn master at startup · **WHEN:** process start · **WHERE:** gunicorn.conf.py; the env value comes from the pod spec, plain or via §4.1
 
+```text
+# gunicorn.conf.py
+import os
+# The pod spec decides. The fallback is a small FIXED number --
+# never cpu_count(), which silently means "node cores".
+workers = int(os.environ.get("WEB_WORKERS", "2"))
+```
+
+
+
+```python
+# gunicorn.conf.py
+import os
+# The pod spec decides. The fallback is a small FIXED number --
+# never `os.cpu_count()`, which usually reports system logical CPUs rather than this container's CPU request.
+workers = int(os.environ.get("WEB_WORKERS", "2"))
+```
+
 And layer 2, pinned in every multi-process web tier — raise these only in dedicated numeric workers, on purpose:
 
+```yaml
+env:
+  - name: OMP_NUM_THREADS
+    value: "1"
+  - name: OPENBLAS_NUM_THREADS
+    value: "1"
+  - name: MKL_NUM_THREADS
+    value: "1"
+```
+
+
+
 ---
+
 
 ### 4.6 - Rust, Node.js, .NET
 
 ### Rust / tokio
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFW9f0p-T2yeQ/article-inline_image-shrink_1500_2232/B56Z..cXaFKYAQ-/0/1785606535222?e=1796860800&v=beta&t=sYpC7vju1i0yLZW3A6-sCLolm3OrS7ix6myl6XmhyDQ)
+![Diagram accompanying Rust / tokio](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-013.webp)
 
 ---
 
 ### Node.js
 
-![](https://media.licdn.com/dms/image/v2/D5612AQE5lOviRF3gNg/article-inline_image-shrink_1500_2232/B56Z..cf0bGsAQ-/0/1785606569762?e=1796860800&v=beta&t=PEnpdJ2InLaYnYJlSWOIL3apdFEdrfU8AzLOtwcRrpA)
+![Diagram accompanying Node.js](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-014.webp)
 
 ### .NET
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEekyKQCaxMcw/article-inline_image-shrink_1500_2232/B56Z..cj9yG0AQ-/0/1785606586743?e=1796860800&v=beta&t=xGDV4HSeWT5xiHSBBULNApJY7IXcjkAuocir0vX-sL8)
+![Diagram accompanying .NET](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-015.webp)
 
 ---
 
 ### 4.7 - Best practices — the routine
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGz888CecrPHA/article-inline_image-shrink_1500_2232/B56Z..cuVtG0AU-/0/1785606629345?e=1796860800&v=beta&t=vkCY0mnM2nqEWmsqpO0sCdCwpYvfIhLofh8rzdpwGWg)
+![Diagram accompanying 4.7 - Best practices — the routine](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-016.webp)
 
 **WHO RUNS IT:** you, after the first deploy of a new or changed service · **WHEN:** once, then trust the startup log · **WHERE:** your terminal
 
+```bash
+# The three numbers must tell one story: what you ASKED, what the
+# KERNEL enforces, what the RUNTIME decided.
+
+$ kubectl exec my-pod -- env | grep -iE 'GOMAXPROCS|WORKERS|THREADS|PROCESSOR'
+GOMAXPROCS=2                            # 1. asked
+
+$ kubectl exec my-pod -- cat /sys/fs/cgroup/cpu.max
+max 100000                              # 2. kernel: no limit, as intended
+
+$ kubectl logs my-pod | head -3
+GOMAXPROCS: 2                           # 3. runtime: matches. Done.
+NumCPU (logical CPUs available): 64
+
+# If the log says 64 instead of 2: the env var never reached the process.
+# Wrong container name, manifest typo, or an entrypoint script scrubbing
+# the environment. Fix that before touching anything else.
+```
+
+
+
 ---
+
 
 ### Warn — the four habits that undo all of this
 
 - Sizing anything from cpu\_count() and friends.
 - Relying on rounding direction (§4.2's trap — a toolchain bump flips it silently).
-- Setting a limit smaller than the thread count — that's ordering §2's freeze on purpose.
+- Setting a CPU quota too close to sustained parallel CPU demand — that can trigger §2's throttling.
 - Forgetting the sidecar: it shares the pod's fate (§6.1), and if it runs a runtime, it needs its own env var and honest requests.
 
 ---
@@ -351,17 +737,45 @@ And layer 2, pinned in every multi-process web tier — raise these only in dedi
 
 There are only three internally-consistent ways to configure CPU for a pod. Each one keeps the two ceilings in agreement. The trouble always comes from mixing them — a limit from one setup with autodetection from another.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFG0e5tDWRm6Q/article-inline_image-shrink_1500_2232/B56Z..dHFaHIAQ-/0/1785606730953?e=1796860800&v=beta&t=9ZbsZSB4ToJ-rQwylF_VTSakpYW22QcVgJnnV5xKBGc)
+![Diagram accompanying 5. Three setups that work](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-017.webp)
 
 Pick one lane per workload and stay in it.
 
-### 5.1 - Setup A — no CPU limit, threads follow the request (the default)
+### 5.1 - Setup A — no CPU limit, runtime parallelism follows workload sizing (the default)
 
-Right for most services: workers, APIs, queue consumers. The argument in three lines: the request already protects neighbours under contention (§1.2); the limit's only extra contribution is §2's freeze; so drop the limit and let idle capacity be used — *provided* you set ceiling 2 yourself, because with no limit the runtime would see node cores (§3).
+Right for most services: workers, APIs, queue consumers. The argument in three lines: the request influences relative CPU weight under contention (§1.2); the limit's only extra contribution is §2's freeze; so drop the limit and let idle capacity be used — *provided* you set ceiling 2 yourself, because with no limit the runtime may size itself from the logical CPUs visible through the host and the process's affinity mask (§3).
 
 **WHO WRITES IT:** you, in the deployment manifest · **WHEN:** deploy time · **WHERE:** read by the kubelet (resources) and the process (env)
 
-Choosing the number: threads = request is fully predictable — behaviour under contention equals behaviour on an idle node, so load tests never lie. threads = request + 1 or 2 buys real burst on quiet nodes, at the price of slightly diluted per-thread share when the node is busy. Beyond +2 you're recreating the too-many-threads mess from §3. Pick predictability for latency-sensitive tiers, modest burst for batch-ish ones.
+```text
+resources:
+  requests:
+    cpu: "2"              # honest: steady-state need. This is the contention
+                          # guarantee AND the scheduler's packing input.
+    memory: 4Gi
+  limits:
+    memory: 4Gi           # memory limit always (sec 1.2). CPU limit: absent.
+env:
+  - name: GOMAXPROCS      # ceiling 2, explicit. Or use the Downward API
+    value: "3"            # block from sec 4.1. Here: request + 1 burst.
+```
+
+
+
+```yaml
+resources:
+  requests:
+    cpu: "2"              # scheduler placement input and relative CPU weight;
+                          # not a hard guarantee of 2 CPUs at runtime.
+    memory: 4Gi
+  limits:
+    memory: 4Gi           # memory limit always (sec 1.2). CPU limit: absent.
+env:
+  - name: GOMAXPROCS      # ceiling 2, explicit. Or use the Downward API
+    value: "3"            # request + 1 burst.
+```
+
+Choosing the number: runtime parallelism near the request is a predictable starting point — behaviour under contention equals behaviour on an idle node, so load tests never lie. parallelism = request + 1 or 2 buys additional burst concurrency on quiet nodes, at the price of slightly diluted per-thread share when the node is busy. Beyond that, benchmark carefully; additional parallelism can increase contention and scheduling overhead. Pick predictability for latency-sensitive tiers, modest burst for batch-ish ones.
 
 ---
 
@@ -374,7 +788,19 @@ Choosing the number: threads = request is fully predictable — behaviour under 
 
 ### 5.2 - Setup B — pinned whole cores for the latency-critical tier
 
-For workloads where the enemy isn't the freeze but *sharing*: cache-sensitive inner loops, model serving. With the kubelet running --cpu-manager-policy=static, a pod that is **Guaranteed** (requests == limits, every resource, every container) and requests a **whole number** of CPUs gets cores *exclusively* — removed from the shared pool, no neighbours, stable caches.
+```yaml
+resources:
+  requests: { cpu: "4", memory: 16Gi }   # INTEGER cpu, and equal to limits --
+  limits:   { cpu: "4", memory: 16Gi }   # both conditions required for pinning
+env:
+  - name: GOMAXPROCS
+    value: "4"        # exactly the pinned cores. Cleanest config k8s can express.
+```
+
+
+
+For workloads where the enemy isn't the freeze but *sharing*: cache-sensitive inner loops, model serving. With the kubelet running `--cpu-manager-policy=static`, a pod that is **Guaranteed** (requests == limits for CPU and memory, for every container) and requests a **whole number** of CPUs can receive exclusive CPUs through the cpuset controller. Those CPUs are removed from the shared pool for other Pods. **This is not isolation from host services**: the kubelet and container runtime may still run on those CPUs unless the node's system CPUs are separately reserved.
+
 
 The price: pinned cores sit idle when the pod is idle and nobody can borrow them, plus you need node-level buy-in (kubelet flag, usually a dedicated node pool). Reserve it for the tier that measurably needs it.
 
@@ -388,11 +814,24 @@ The clean, step-by-step node setup for this — kubelet flags, dedicated node po
 
 ### 5.3 - Setup C — limits are mandated: do the fraction on purpose
 
+```yaml
+# Version-proof: identical on every toolchain, intent visible in the manifest.
+resources:
+  limits:
+    cpu: 2200m          # = N + 200m margin
+env:
+  - name: GOMAXPROCS
+    value: "2"          # = N, chosen first
+```
+
+
+
 ---
 
 ### The rule
 
-**Pick the thread count first. Derive the limit from it. Never the reverse.** Choose N. Set the runtime to exactly N (env var, §4). Set limits.cpu = N + 200m..500m. That margin isn't for your workers - they can only burn N - it's for the background nibble (GC assist, runtime threads, exec probes) that would otherwise drain an exactly-N budget and freeze the workers. This is §4.2's trick 2, done deliberately instead of via rounding luck.
+**Pick the runtime parallelism first. Derive the limit from it. Never the reverse.** Choose N. Set the runtime parallelism to N (env var, §4). Set limits.cpu = N + 200m..500m. That margin isn't for your workers - they can only burn N - it's for the background nibble (GC assist, runtime threads, exec probes) that would otherwise drain an exactly-N budget and freeze the workers. This is §4.2's trick 2, done deliberately instead of via rounding luck.
+
 
 **How big should the margin be?** Start at 200m. It isn't derived from a formula — it's an allowance for the background nibble (§4.2's diagram), and workloads differ: allocation-heavy Go services have more GC assist, pods with exec probes carry that extra cost. The acceptance test is simple and objective: **the throttle ratio (§8.3) should sit at zero for that pod for a week of normal traffic**. If it doesn't, either raise the margin toward 500m or drop one thread — both restore the invariant. And after any change, re-run §4.7's three-number check.
 
@@ -411,7 +850,7 @@ CPU shortage makes pods wait. Memory shortage makes pods *die* — the kernel ca
 
 **Path 2 — kernel OOM kill:** a hard stop. Either a container blows past *its own* memory limit, or the whole node runs out faster than the kubelet's 10-second heartbeat could react. The kernel shoots a process instantly — SIGKILL, no grace, no rescheduling; the container just restarts in place. It's a reflex, not a decision.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQE_zy_iAYOImg/article-inline_image-shrink_1500_2232/B56Z..do0EKoAU-/0/1785606868795?e=1796860800&v=beta&t=9kl9XJf66NkooNvSmHhRj4msicopU1dKnaR35J1AEJM)
+![Diagram accompanying 6. When memory runs out: QoS classes and eviction](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-018.webp)
 
 ---
 
@@ -425,7 +864,7 @@ CPU shortage makes pods wait. Memory shortage makes pods *die* — the kernel ca
 
 ### Info — BestEffort is not zero CPU: the 2-millicpu floor
 
-The kernel won't accept a CPU share of zero, so the kubelet writes the minimum legal value into a BestEffort pod: cpu.shares = 2 (v1) / cpu.weight = 1 (v2) — run §1.1's conversion backwards and that's an invisible requests.cpu: 2m. In practice: on an idle node a BestEffort pod bursts happily (weight only matters under contention). On a busy node its share of the fight is 2m worth — last and least, but never literally zero. This is why BestEffort feels fine in staging and collapses in production: the class didn't change, the contention did.
+The kernel won't accept a CPU share of zero, so the kubelet writes the minimum legal value into a BestEffort pod: cpu.shares = 2 (v1) / cpu.weight = 1 (v2) — run §1.1's conversion backwards and that's the minimum legal CPU weight. This is not a real 2m CPU request or a guaranteed 2m share. In practice: on an idle node a BestEffort pod bursts happily (weight only matters under contention). On a busy node it receives the minimum legal weight — last and least, but not a literal 2m CPU reservation. This is why BestEffort feels fine in staging and collapses in production: the class didn't change, the contention did.
 
 ---
 
@@ -433,21 +872,21 @@ The kernel won't accept a CPU share of zero, so the kubelet writes the minimum l
 
 No CPU limit means CPU requests ≠ limits, so the pod cannot be Guaranteed — even with memory request == limit. You give up static pinning eligibility (§5.2) and the -997 OOM protection (§6.4). Fair price for worker tiers; not for the pinned serving tier — that's why §5.2 is its own setup. And one sloppy sidecar without proper requests/limits drags the whole pod down a class.
 
+![Diagram accompanying 6.2 - Path 1: how the kubelet picks who to evict](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-019.webp)
+
 ---
 
 ### 6.2 - Path 1: how the kubelet picks who to evict
-
-![](https://media.licdn.com/dms/image/v2/D5612AQHFkfbYSSE3EA/article-inline_image-shrink_1500_2232/B56Z..eAnNG4AQ-/0/1785606966533?e=1796860800&v=beta&t=TSDZvswigvmJnnyQDS_nrbpTIWXhD7ReJNzWvQuU8-s)
 
 The whole algorithm. Notice what's missing: there is no box that reads the QoS class.
 
 QoS only enters through a side effect: a BestEffort pod's request is 0, so *everything* it uses is overage — it's always in the candidate group. A Guaranteed pod's usage can never exceed its request, because its limit (equal to the request) OOM-kills it first via Path 2 — so it's never in the group at all. The correlation with class is real; the mechanism is the numbers. And the rule to remember: **when the candidates share a priority, the whole decision collapses to step 3 — the pod with the absolute maximum bytes above its request dies first.**
 
+![Diagram accompanying 6.3 - Worked example: four pods, same priority, node runs low](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-020.webp)
+
 ---
 
 ### 6.3 - Worked example: four pods, same priority, node runs low
-
-![](https://media.licdn.com/dms/image/v2/D5612AQEQ_QMdVZA-Gw/article-inline_image-shrink_1500_2232/B56Z..eJU8KoAQ-/0/1785607001938?e=1796860800&v=beta&t=YxbRXI3W51UrfxjWIT9AjhzG7DOsGAmklENxdmZTZDg)
 
 ---
 
@@ -476,6 +915,37 @@ The kubelet checks every ~10 seconds; a spike doesn't wait. When the kernel's gl
 
 **WHO WRITES IT:** kubelet, at container start · **WHEN:** once · **WHERE:** /proc/<pid>/oom\_score\_adj; the kernel adds it to a usage-based score, highest total dies
 
+```text
+# The adjuster's scale runs from -1000 to +1000:
+#   -1000  = "never kill this, ever" (reserved for true untouchables)
+#   +1000  = "kill this first"
+
+Guaranteed:   oom_score_adj = -997
+BestEffort:   oom_score_adj = 1000
+Burstable:    oom_score_adj =
+    min( max(2, 1000 - round(1000 * memRequestBytes / nodeCapacityBytes)), 999 )
+
+    # Plain reading of the Burstable formula: the bigger your memory
+    # request relative to the node, the lower your score -- honest
+    # requests protect you here too.
+    #   e.g. request 8Gi on a 64Gi node -> 1000 - 125 = 875
+    # Clamped to 2..999: always above Guaranteed, below BestEffort.
+
+# Why -997 and not -1000? The pecking order near the bottom:
+#   -1000  the truly unkillable (would rather panic than kill these)
+#    -999  the kubelet and container runtime protect THEMSELVES here
+#    -997  Guaranteed pods and system-node-critical pods
+# Guaranteed pods must outlive every ordinary workload -- but NOT the
+# node's own brainstem. If memory truly runs out and only Guaranteed
+# pods are left, the kernel must be able to kill ONE of them. If they
+# sat at -1000, the next candidate would be the kubelet itself -- and
+# killing the kubelet takes every pod on the node down with it.
+# -997 = "last workload standing, but not immortal."
+```
+
+
+
+
 The far more common kernel path is the local one: a container hits *its own* memory limit. Plain OOMKilled, exit 137, restart in place — no eviction, no rescheduling. One detail for our Python tiers: modern kubelets on cgroup v2 set memory.oom.group=1, so the kill takes the whole container at once. Before that, the kernel would snipe a single process — kill one gunicorn worker and leave the master reporting healthy with a hole in its pool.
 
 ---
@@ -484,7 +954,7 @@ The far more common kernel path is the local one: a container hits *its own* mem
 
 Evicted → Path 1: the *node* was under pressure and this pod ranked worst on §6.2's sort. Fix is about requests and packing. OOMKilled, exit 137 → Path 2: the container hit *its own* limit. Fix is about sizing or a leak. Different reports; the status field tells you which to write.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEXHAJ68rClDQ/article-inline_image-shrink_1500_2232/B56Z..efTcJoAQ-/0/1785607092512?e=1796860800&v=beta&t=WIbR4oVcX_2K6q1_9qhnzo2kt1k9GAquaAHeKdfq9hM)
+![Diagram accompanying Info — reading the postmortem from the reason field](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-021.webp)
 
 Two kill paths, three entry points. Neither ranking reads the QoS class directly — both just correlate with it.
 
@@ -518,6 +988,22 @@ Give a daemon the most boring resources possible: **requests == limits, both res
 
 **WHO WRITES IT:** platform team, in the DaemonSet manifest · **WHEN:** once; reviewed when the agent's job grows · **WHERE:** applies alike to fluent-bit, OTel collectors, node-exporter and similar
 
+```yaml
+resources:
+  requests:
+    cpu: 200m             # honest steady-state + a little storm margin
+    memory: 256Mi
+  limits:
+    cpu: 200m             # == request  ->  Guaranteed
+    memory: 256Mi         # == request  ->  never enters the eviction sort's
+                          #                 first group (sec 6.3, pod D)
+priorityClassName: node-observability-critical   # your own high PriorityClass.
+                                                  # Reserve system-node-critical for actual system pods.
+```
+
+
+
+
 What this buys, one line each: -997 OOM score, so the collector survives the spike and records it. No eviction, ever. And a hard CPU ceiling, so the agent can never hurt the workloads it watches.
 
 ---
@@ -530,7 +1016,7 @@ For app pods we argued *against* CPU limits (§5.1): a frozen request handler is
 
 ### 7.3 - Which signals still mean anything for daemons
 
-State the rule cleanly first: **only pods that have a CPU limit can ever show throttling.** Throttling is §2's budget freeze; no limit means no budget, so the counter can't move. A BestEffort or no-limit daemon therefore shows nr\_throttled = 0 forever — a zero that means **"not measured"**, not "healthy".
+State the rule cleanly first: **Only cgroups subject to an effective CPU bandwidth quota can be throttled by the CFS bandwidth controller.** A Kubernetes container with no CPU limit normally has no container-level quota, so its own `nr_throttled` counter will not report quota throttling. But inspect the cgroup hierarchy too: an ancestor cgroup can impose a quota. A zero counter means no throttling was recorded at that cgroup; it does not prove that the workload was never CPU-starved.
 
 So split daemons into the two cases:
 
@@ -555,7 +1041,7 @@ Every alert must complete this sentence: **"…and the on-call should now \_\_\_
 
 Each of these is common, fires constantly, and has no action. This is the list to go delete today:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFCEdYMjif9BA/article-inline_image-shrink_1500_2232/B56Z..fAn3G8AQ-/0/1785607228839?e=1796860800&v=beta&t=FJMmmqcCcoCnlpA0pO0qx-9hTq_c6PR96d9Eez-LIIg)
+![Diagram accompanying 8.1 - The noise hall of shame](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-022.webp)
 
 ---
 
@@ -563,17 +1049,17 @@ Each of these is common, fires constantly, and has no action. This is the list t
 
 For each alert: **what to measure** (the exact metric), **when to fire** (threshold and how long it must hold), and **the action**. Split by urgency: **pages** fire on damage happening now; **tickets** fire on things that will hurt soon.
 
+![Diagram accompanying Pages — damage is happening now](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-023.webp)
+
+![Diagram accompanying Tickets — will hurt soon](/images/articles/cpu-requests-limits-and-runtime-parallelism/image-024.webp)
+
 ---
 
 ### Pages — damage is happening now
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGuIU_b56VBAg/article-inline_image-shrink_1500_2232/B56Z..fJfUJgAQ-/0/1785607265055?e=1796860800&v=beta&t=Bv2yqU9pzxbl6rF59dhgCdTfqjU3NOd6spCunaL9NgU)
-
 ---
 
 ### Tickets — will hurt soon
-
-![](https://media.licdn.com/dms/image/v2/D5612AQEiyS5YxxEyGA/article-inline_image-shrink_1500_2232/B56Z..fRrZHUAQ-/0/1785607298614?e=1796860800&v=beta&t=NIo-1K3DMaCavButg1vGbthYf-YopDMImaEfKErnbXg)
 
 ---
 
@@ -583,7 +1069,17 @@ For each alert: **what to measure** (the exact metric), **when to fire** (thresh
 
 **Lookup 1 — the throttle ratio.** What fraction of 100ms windows did the pod spend frozen (§2)? Only meaningful where a limit exists:
 
+
 **WHO EXPORTS IT:** cAdvisor (inside the kubelet), scraped by the SigNoz k8s-infra collector · **WHEN:** continuously · **WHERE:** sourced from each container's cpu.stat (§1.1)
+
+```promql
+# Fraction of enforcement windows in which the pod was frozen:
+sum(rate(container_cpu_cfs_throttled_periods_total{namespace="claw"}[5m])) by (pod)
+  /
+sum(rate(container_cpu_cfs_periods_total{namespace="claw"}[5m])) by (pod)
+```
+
+
 
 When it fires, **pair it with utilisation before touching anything** — same symptom, opposite fixes. Throttling while using only 40% of the limit = the burst outruns the budget in short spikes → a thread-count or margin problem, fix ceiling 2 (§4). Throttling while pinned at 100% of the limit = the pod genuinely needs more than it's allowed → raise the limit or add replicas. The utilisation number is the disambiguator, not the alert.
 
@@ -593,18 +1089,38 @@ When it fires, **pair it with utilisation before touching anything** — same sy
 
 **WHO RUNS IT:** you directly, or your collector if your kubelet/cAdvisor version exports PSI (support is recent — verify what the SigNoz pipeline picks up; the file itself is always readable) · **WHEN:** a no-limit pod feels slow but shows zero throttling · **WHERE:** the pod's cgroup
 
+```bash
+$ kubectl exec my-pod -- cat /sys/fs/cgroup/cpu.pressure
+some avg10=12.40 avg60=8.11 avg300=3.02 total=812331445
+full avg10=0.00 ...
+
+# How to read it:
+# "some avg10=12.40" -> over the last 10 seconds, at least one task
+#                      in this pod was stalled -- runnable, wanting
+#                      CPU, not getting any -- for 12.4% of the time.
+# "full"             -> the % of time when ALL tasks were stalled
+#                      at once (rarer, worse).
+# avg10 / avg60 / avg300 are the same measure over 10s, 1m, 5m.
+#
+# Feel: low single digits = fine. Double digits sustained = the pod
+# is visibly losing the contention fight.
+```
+
+
+
+
 Why it's the right substitute: the throttle counter answers "was I frozen *by my own budget*?" — a question that has no meaning without a budget. PSI answers "did my tasks wait, *for any reason*?" — budget freezes, losing the fair-share fight of §3.2, a saturated node, all of it. Waiting is the thing that actually hurts latency, and PSI measures waiting directly.
 
 ---
 
 ### 8.4 - The HPA puzzle: autoscaling is built on requests
 
-One more place the request quietly runs everything: the Horizontal Pod Autoscaler. When you write targetCPUUtilization: 80%, the HPA computes, per pod: **actual usage ÷ the pod's CPU *request*** — not the limit, not the node. Request 2, target 80% → the HPA tries to keep each pod around 1.6 cores, adding replicas above that, removing below.
+One more place the request quietly runs everything: the Horizontal Pod Autoscaler. With an `autoscaling/v2` HPA, when you set `metrics[].resource.target.averageUtilization: 80`, the HPA computes, per pod: **actual usage ÷ the pod's CPU *request*** — not the limit, not the node. Request 2, target 80% → the HPA tries to keep each pod around 1.6 cores, adding replicas above that, removing below.
 
 Now combine that with this doc's own advice and two puzzles appear:
 
 - **Puzzle 1 — Setup A pods scale out for free lunches.** A no-limit pod on a quiet node bursts to 3 cores because the cores were *there* (§5.1). The HPA sees 3.0 ÷ 2 = 150% and adds replicas — even though no user was waiting and the burst cost nothing. The burst was free; the extra replicas aren't. Worse, the new replicas take the burst away (same work ÷ more pods), usage falls, the HPA scales back in, and you get a slow flapping cycle driven entirely by idle-capacity generosity.
-- **Puzzle 2 — BestEffort pods can't be CPU-autoscaled at all.** Usage ÷ request with a request of zero is undefined. The HPA doesn't guess — it just can't compute a utilisation for that pod, and CPU-based scaling silently fails to work. Yet another way BestEffort is a dead end for anything real (§6.1, §7.1).
+- **Puzzle 2 — BestEffort pods can't be CPU-autoscaled at all.** Usage ÷ request with a request of zero is undefined. The HPA cannot calculate CPU utilization for that pod from a zero request; it reports a missing or invalid resource metric rather than producing a meaningful utilization target. CPU-utilization scaling is therefore not a usable signal for a BestEffort pod. Yet another way BestEffort is a dead end for anything real (§6.1, §7.1).
 
 **Ways out, in order of preference:**
 
@@ -623,10 +1139,10 @@ One page-level umbrella per user-facing service (SLO burn rate). Three damage pa
 
 ### 9. The checklist
 
-1. **CPU is shareable, memory is not.** Skipping the CPU limit is a strategy (§5.1); skipping the memory limit is an outage. Requests stay honest always — they're the contention guarantee, the scheduler's input, and (§6) the eviction shield.
+1. **CPU is shareable, memory is not.** Skipping the CPU limit is a strategy (§5.1); skipping the memory limit is an outage. Keep requests honest: CPU requests inform scheduler placement and relative CPU weight; memory requests inform eviction ranking. Neither should be mistaken for a hard CPU-time reservation.
 2. **Two ceilings, and the lower one wins.** Removing the limit lifts only the kernel's ceiling. Set the runtime's ceiling explicitly — one env var per runtime, N = ceil(request) as the default (§4.1) — or the idle capacity you unlocked stays untouched (§3.1).
 3. **Never trust rounding.** The fraction above an integer is a real tool — an extra thread under round-up detectors, a safety margin under round-down ones (§4.2) — but only when *you* apply it. Explicit beats detected, on every version.
-4. **If a limit exists, threads come first:** pick N, pin the runtime to N, set limit = N + 200–500m, and validate with a week of zero throttle ratio (§5.3). Never a limit below the thread count.
+4. **If a limit exists, threads come first:** pick N, pin the runtime to N, set limit = N + 200–500m, and validate with a week of zero throttle ratio (§5.3). Do not set a quota below the workload's sustained CPU demand.
 5. **Daemons are the exception:** small, Guaranteed, high priority, limit on purpose (§7). Never BestEffort.
 6. **No action, no alert.** Page on damage (burn rate, OOMKill loops, telemetry loss, eviction bursts), ticket on trends (throttle ratio, PSI, memory slope, Pending, CrashLoop), dashboard the rest (§8). "CPU above request" is a description of the system working.
 7. **Autoscale on the user signal, not the burst.** HPA divides usage by the *request*, so no-limit pods scale out on free bursts and BestEffort pods can't scale at all. Prefer latency or queue depth — for consumers, the backlog itself (§8.4).

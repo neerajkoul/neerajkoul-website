@@ -1,870 +1,607 @@
 ---
 title: SSDs - The Black Box We Stopped Questioning
-description: SSDs - The Black Box We Stopped…
+description: What NAND flash actually does, why SSDs amplify writes, how endurance is rated, and where storage physics meets database design.
 pubDate: '2026-02-25'
-category: The Physics of Computing
-readingTime: 19 min read
+category: "Data & Storage Systems"
+readingTime: 16 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/ssds-the-black-box-we-stopped-questioning.svg
-sourceUrl: https://www.linkedin.com/pulse/ssds-black-box-we-stopped-questioning-neeraj-koul-wxd0c
-sourceImages:
-- https://media.licdn.com/mediaD5612AQH5kXH32nSrlA
-- https://media.licdn.com/dms/image/v2/D5612AQH-S4QX1GqBuA/article-inline_image-shrink_1000_1488/B56ZyTikJVKAAU-/0/1772001838158?e=1796860800&v=beta&t=xSRQ4O866qRy-udgPIQWVMd1eFGxi1fx6FGnpZno_ic
-- https://media.licdn.com/dms/image/v2/D5612AQFXWRStHksjVQ/article-inline_image-shrink_1500_2232/B56ZyTiz9pI0AU-/0/1772001903345?e=1796860800&v=beta&t=lmO-PniA36gpz5ogGXYQxq92akPiP3adMgL0jxOrOf0
-- https://media.licdn.com/dms/image/v2/D5612AQEzEnnfgbXRlQ/article-inline_image-shrink_1000_1488/B56ZyVv4YwKgAY-/0/1772038883392?e=1796860800&v=beta&t=kJPntZNbVlAZRP5F6vn5JaS54lrkGM2z-dv0scenmQA
-- https://media.licdn.com/dms/image/v2/D5612AQESdQqTTyHWvw/article-inline_image-shrink_1500_2232/B56ZyVxdIXIIAU-/0/1772039296517?e=1796860800&v=beta&t=MxeUbje4f81g0FEqpVlynzKM0G3pGxOdVHa3-zXa_6E
-- https://media.licdn.com/dms/image/v2/D5612AQErI7vVnBZV2g/article-inline_image-shrink_1500_2232/B56ZyVy6BZI0AU-/0/1772039676604?e=1796860800&v=beta&t=LO_iA4qP-RECfx3YFK0xeOt7gP2xNZbPA5ScV-JO7ZA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQH5kXH32nSrlA)
-
-# [SSDs - The Black Box We Stopped Questioning](https://www.linkedin.com/pulse/ssds-black-box-we-stopped-questioning-neeraj-koul-wxd0c)
+# SSDs - The Black Box We Stopped Questioning
 
 We have reached a strange point in engineering history.
 
-- We carry terabytes in our pockets
-- Our laptops resume instantly
-- Our databases advertise millions of writes per second
+- We carry terabytes in our pockets.
+- Our laptops resume almost instantly.
+- Our databases advertise millions of operations per second.
 
-And storage? Storage has disappeared from architecture conversations. It is just "SSD-backed." Attach volume. Format. Ship.
+And storage? It has disappeared from architecture conversations. It is just "SSD-backed." Attach a volume. Format it. Ship it.
 
-- That convenience did not simplify engineering. It removed friction.
-- And friction is how engineers learn physics.
+That convenience did not remove the physics. It moved the physics behind another layer of firmware.
 
-A generation now writes distributed systems without ever feeling storage as a constraint. Disk is "fast." That is the entire mental model.
+With HDDs, the constraint was loud. You heard the seek. You waited for rotation. Random access had a visible cost.
 
-- With HDDs, physics was loud. You heard the seek. You waited for rotation. You paid for randomness.
-- With SSDs, physics is electrical, microscopic, and silent. But it did not vanish. It slipped below the abstraction line, which is worse.
+With SSDs, the constraint is electrical and microscopic. There is no actuator arm to blame when latency rises. There is a flash translation layer, a pool of erased blocks, background garbage collection, write amplification and a finite endurance budget.
 
-Because now when latency spikes or endurance collapses, it feels like bad luck.
+The constraint did not disappear. We stopped seeing it.
 
-- It is not bad luck. It is arithmetic.
-- SSDs did not remove limits. They changed their shape from mechanical delay to electrical endurance to controller firmware heuristics to write amplification math.
-- The constraint did not disappear. We just stopped looking at it.
+And when we stop seeing a constraint, we tend to design as if it does not exist.
 
 ---
 
-## The HDD Era - When Physics Was Not Optional
+## The HDD era - when physics was not optional
 
 A hard disk drive was brutally honest.
 
-- Spinning platter. Single actuator arm. One read/write head that had to physically move.
+A spinning platter, an actuator arm and a read/write head had to move to the location containing the data. A random read could involve:
 
-Every random read meant:
+- Seek time: commonly a few milliseconds, depending on the drive and seek distance.
+- Rotational latency: at 7,200 RPM, one full rotation takes about 8.33 ms, so average rotational latency is about 4.17 ms.
+- Transfer time: the time required to move the requested bytes once the head is in position.
 
-- **Seek:** 2–9 ms
-- **Rotational latency:** 4–8 ms
-- **Then transfer**
+A random access could therefore cost several milliseconds before the data had even been transferred.
 
-You could burn 10 ms because metal had to move. At ~100 random IOPS, a commodity disk was saturated.
+A commodity HDD might deliver around a hundred or a few hundred random IOPS, depending on the device, request size, queue depth and access pattern. Sequential access was a different story.
 
-*We could feel the pain at commodity scale. Not Facebook or Google, but at Goibibo Scale.*
+We could feel the pain at commodity scale. Not Facebook or Google scale, but at Goibibo scale.
 
-- Random I/O was catastrophic. Sequential I/O was survival.
-- That reality shaped software. We did not just "optimize." We adapted to physics.
-- Append-only logs. Clustering. Preallocation. Log-structured designs.
+That reality shaped software:
 
-Storage was not an implementation detail. It was the dominant design constraint.
+- Append-only logs.
+- Clustering related data.
+- Preallocation.
+- Careful index design.
+- Log-structured write paths.
 
-- Schema design was storage-aware because ignorance was punished immediately.
-- You did not need billion-user scale to hit disk walls. You just needed traffic, commodity traffic at that.
+Storage was not an implementation detail. It was a design parameter.
 
-### Fragmentation Was Measurable Pain
+Fragmentation made the cost tangible. When logically related records became physically scattered, one logical operation could trigger several seeks. The database had to care about where data landed, not merely whether an index existed.
 
-On HDDs, the cost was not CPU. It was movement.
+Historically, MongoDB's document padding in the MMAPv1 era and PostgreSQL's HOT (Heap-Only Tuple) updates were different responses to the cost of relocating data. HOT can avoid new index entries when indexed columns are unchanged and the new tuple version fits on the same heap page. They are not interchangeable techniques, but they reflect the same engineering instinct: understand the storage substrate.
 
-- When a row grew and no longer fit its page, it was relocated.
-- Over time, logically related data became physically scattered.
-- Fragmentation was not a theory. It was additional seeks.
-- Each logical read turned into multiple physical movements. Latency multiplied.
-
-Databases were forced to internalize disk behavior.
-
-- **MongoDB** chose over-allocation inside documents. Waste bytes now to avoid relocation later. Burn space to save seeks. In a seek-bound world, that trade made sense.
-- **PostgreSQL** went another way. MVCC meant UPDATE created a new tuple version. Beautiful for concurrency. Brutal for disk locality. To alleviate, it introduced HOT ( Heap-Only Tuples). If indexed columns are unchanged, PostgreSQL creates a new tuple version in the same page.
-
-This was not premature optimization. It was understanding that software runs on physics.
-
-HDDs forced engineers to confront that early.
+I miss the days when the hardware made the cost visible. At least the system was honest with us.
 
 ---
 
-### Oh God, do I miss HDD days badly…
+## SSDs - the physics changed, not disappeared
 
-Designing schemas against HDDs was fun.
+An SSD removed mechanical movement. It did not turn storage into infinitely fast, infinitely rewritable memory.
 
-You had to:
+An SSD combines:
 
-- Think about clustering
-- Think about index locality
-- Think about write path
-- Think about append vs update
+- NAND flash memory.
+- A controller.
+- Firmware.
+- A Flash Translation Layer (FTL).
+- Internal channels and parallel NAND dies.
+- DRAM or other metadata-management mechanisms, depending on the design.
 
-Storage was not invisible. It was a design parameter.
+The host generally addresses logical block addresses (LBAs). It does not tell the drive which physical NAND page to use.
 
----
+That separation is important. The controller decides where data is placed, how old versions are invalidated, when blocks are reclaimed and how wear is distributed.
 
-## SSDs - The Physics Changed, Not Disappeared
+Latency improved dramatically compared with HDDs. But avoid treating one number as the latency of "an SSD":
 
-SSDs removed mechanical motion. They introduced:
+- HDD random access is commonly measured in milliseconds.
+- SATA SSD access is commonly measured in hundreds of microseconds or less, depending on the operation and measurement boundary.
+- NVMe devices can deliver much lower latency, often in tens of microseconds or below for suitable workloads and measurement points.
 
-- **NAND flash memory**
-- **Voltage state encoding**
-- **Embedded controller firmware**
-- **Parallel internal channels**
-- **Flash Translation Layer (FTL)**
+Those are broad orders of magnitude, not guarantees. Queue depth, device generation, firmware, request size, host stack, contention and whether the measurement includes the application all matter.
 
-An SSD:
+The new constraints are different:
 
-- Has no moving parts
-- Is electrically addressed
+- NAND must be erased before a programmed location can be reused.
+- Erasure happens at a larger granularity than programming.
+- NAND has finite program/erase endurance.
+- The controller performs background work that the host does not see.
+- Internal writes can exceed the bytes submitted by the host.
 
-Latency dropped from:
-
-- ~10 ms (HDD random seek) to
-- ~100 microseconds (SATA SSD) to
-- ~10–20 microseconds (NVMe)
-
-*That is a* ***three orders of magnitude*** *improvement.*
-
-- That is why macOS suddenly felt instant
-- Boot time became irrelevant
-- And application expectations changed.
-
-But new constraints emerged:
-
-- No in-place overwrite
-- Limited program/erase cycles
-- Garbage collection overhead
-- Write amplification
-
-The physics shifted from metal to electrons.
+The physics shifted from moving metal to managing electrical state.
 
 ---
 
-> If you want one serious, non-marketing deep dive on SSDs, read Emmanuel Goossaert’s [**Coding for SSDs**](https://codecapsule.com/2014/02/12/coding-for-ssds-part-1-introduction-and-table-of-contents/). It treats storage as physics, not as branding.
+## NAND - the rule that changes everything
 
-> **Note:** This is too vast a topic to be covered in a single article. What follows is an attempt to distill the essential physics needed to understand modern storage, stripping away the marketing to reveal the arithmetic underneath.
+NAND stores information by placing charge in a cell and sensing the resulting electrical state.
 
----
+The details vary by NAND technology. Some designs use floating-gate cells; others use charge-trap structures. The simplified mental model is that the cell's threshold voltage represents one of several states.
 
-### Why We Must Re-Learn Storage - Even Now
+This is analog physics presented to software as digital storage.
 
-It is tempting to think this no longer matters. Latency is in microseconds. IOPS are in the millions. Cloud providers abstract the hardware.
+Programming and erasing stress the cell. Over repeated program/erase cycles, the cell becomes harder to distinguish reliably. Error correction, read-retry and controller management help keep data usable, but they do not make endurance infinite.
 
-So why care?
+### Pages and blocks - the asymmetry
 
-- **Because performance is no longer bounded by mechanical motion.** It is bounded by multiplication.
-- **When systems slow under sustained write load, it feels random.** It is not random. It is layered write amplification surfacing.
-- **When SSDs fail earlier than expected, it feels like bad luck.** It is not bad luck. It is endurance arithmetic catching up.
+NAND is organised into pages and erase blocks.
 
-Modern operating systems and cloud platforms are excellent at hiding complexity. You attach a volume. It works.
+The important asymmetry is:
 
-- But abstraction does not remove physics.
-- It just delays when you meet it.
-- And when you meet it, it is usually in production.
+- Reads happen at page or sub-page granularity, depending on the device.
+- Programming happens in pages, subject to device-specific programming rules.
+- Erasing happens at block granularity.
 
----
+A programmed page cannot simply be overwritten as if it were a magnetic disk sector. The containing erase block must first be erased, and that block contains many pages.
 
-### Why Database Physics Still Matters
+The exact page and block sizes vary by NAND generation and device. A one-megabyte erase block is a useful teaching example, not a universal property of SSDs.
 
-There is a dangerous assumption that SSDs made database internals less important. They did not. They changed which mistakes hurt you.
+This difference between the unit we want to update and the unit we must erase is the source of much of the complexity that follows.
 
-- In the HDD era, poor schema design hurt because of seeks.
-- In the SSD era, poor write patterns hurt because of amplification.
+![Diagram accompanying Pages and Blocks - The Asymmetry You Cannot Escape](/images/articles/ssds-the-black-box-we-stopped-questioning/image-003.webp)
 
-**Traditional B-Tree engines** were designed for disks that allowed in-place updates. On SSDs, that "rewrite" becomes:
+### No simple in-place overwrite
 
-- Append elsewhere
-- Invalidate old
-- Later relocate during garbage collection
-- Eventually erase entire block
+Suppose the host updates a logical block.
 
-Database-level churn multiplies SSD-level churn.
+The SSD typically does not overwrite the same physical NAND location. Instead, its controller can:
 
-- If your engine produces 4× write amplification, and the SSD produces 2× internally, you are at 8× physical writes.
-- The NAND does not care that your logical write was small. It only sees total movement.
+1. Program the new data into an available physical page.
+2. Update the logical-to-physical mapping.
+3. Mark the old physical page invalid.
+4. Reclaim the block containing invalid pages later, after moving any still-valid pages elsewhere.
 
-This is why engines aligned with log-structured design, like RocksDB, became attractive under heavy write workloads. Not because they are fashionable. Because they cooperate with flash asymmetry.
+This is called out-of-place updating.
 
-- But even LSM trees are not magic. They trade random update churn for compaction churn.
-- There is no free architecture. There is only alignment or misalignment with substrate constraints.
-- If you ignore database physics because "SSDs are fast," you are reasoning at the wrong layer.
+From the host's point of view, the LBA was overwritten. Inside the SSD, the physical write usually went somewhere else.
 
----
+That distinction is the foundation of the Flash Translation Layer.
 
-## Opening the Device
+It is tempting to say that an SSD is simply an append-only device. That is a useful intuition for its internal update path, but it is not the complete model. The controller maintains a logical block interface, handles mapping, deals with power-loss and metadata requirements, and chooses when and how to reclaim physical space.
 
-### NAND - The Rule That Changes Everything
-
-At the heart of an SSD is NAND flash.
-
-- A NAND cell is a floating-gate transistor. It stores charge.
-- The amount of trapped charge shifts the voltage threshold.
-- The voltage threshold determines the bit value.
-- This is analog physics disguised as digital logic.
-
-Data is not stored as a 0 or 1 in some abstract register. It is stored as electrical potential inside an oxide layer.
-
-- Every time we program or erase a cell, we stress that insulation slightly.
-- Electrons tunnel through oxide. Oxide degrades. Margins shrink.
-- The device is mortal.
+The host sees a block device. The controller manages a log-structured physical world underneath it.
 
 ---
 
-### Pages and Blocks - The Asymmetry You Cannot Escape
+## SLC, MLC, TLC and QLC - density is a trade-off
 
-Cells are grouped into pages. Pages into blocks. This hierarchy encodes a fundamental asymmetry:
+Why can a tiny device hold terabytes? One reason is that modern NAND stores more than one bit in a cell.
 
-- **You read at page granularity**
-- **You write at page granularity, but only if empty**
-- **You erase at block granularity**
+- SLC stores 1 bit per cell.
+- MLC commonly means 2 bits per cell.
+- TLC stores 3 bits per cell.
+- QLC stores 4 bits per cell.
 
-You cannot erase a page. You must erase an entire block. A block may be megabytes in size.
+As more bits are stored in a cell, the controller has to distinguish more threshold-voltage states.
 
-- So even if you want to change 4KB, the device's erase primitive operates at megabytes.
-- That mismatch is the root of everything that follows.
-- Garbage collection. Write amplification. Latency cliffs. Endurance math.
-- This is not an implementation detail. This is the governing equation.
+That generally means:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQH-S4QX1GqBuA/article-inline_image-shrink_1000_1488/B56ZyTikJVKAAU-/0/1772001838158?e=1796860800&v=beta&t=xSRQ4O866qRy-udgPIQWVMd1eFGxi1fx6FGnpZno_ic)
+- Narrower voltage margins.
+- More demanding sensing and error correction.
+- Different read and program latency characteristics.
+- Lower endurance per cell, all else being equal.
 
----
+But do not turn that into a simplistic rule that every TLC device is slower than every MLC device, or that every QLC device is unsuitable for a particular workload. NAND generation, controller design, parallelism, firmware, caching, over-provisioning and workload all matter.
 
-### No Overwrite in Place - The Law That Breaks Intuition
-
-- On HDDs, you could overwrite sectors.
-- On SSDs, you cannot.
-
-If a page has data, it is immutable until erased. To update data:
-
-1. Write the new version somewhere else
-2. Mark the old page invalid
-3. Later erase the entire block containing it
-
-This means SSDs are inherently log-structured devices.
-
-- Even if your filesystem is not.
-- Even if your database is not.
-- Even if you pretend it is a "block device."
-
-Underneath, it is append-only until garbage collection intervenes.
-
-- Every random update becomes: Append → Invalidate → Eventually relocate → Eventually erase.
-- You did not ask for that complexity. Physics did.
+Density is not free. More bits per cell make the state space harder to manage. The controller and error-correction machinery do more work to preserve the reliability the host expects.
 
 ---
 
-### PE Cycles - The Hidden Budget
+## The endurance vocabulary - TBW, DWPD and P/E cycles
 
-Each block survives only a finite number of Program/Erase cycles.
+Three terms are often mixed together.
 
-After enough erasures:
+**P/E cycles** describe how many program/erase cycles NAND can tolerate under a specified endurance model. This is a property of the flash and its qualification conditions, not a direct promise about how many terabytes an application can write.
 
-- Charge retention weakens
-- Bit errors increase
-- ECC overhead rises
-- Eventually the block is retired
+**TBW (Terabytes Written)** is a drive-level endurance rating expressed as the amount of host data written over the rated life of the device. It is normally tied to a warranty and workload specification.
 
-This is not theoretical. Your workload consumes a write budget.
+**DWPD (Drive Writes Per Day)** expresses the rated host-write budget relative to drive capacity over a stated warranty period.
 
-- If your SSD supports 3,000 PE cycles and contains N blocks, the total lifetime writes are bounded.
-- Write more aggressively, die earlier. It is that simple.
-- Performance tuning without endurance awareness is incomplete reasoning.
+The relationship is:
 
-### SLC, MLC, TLC, QLC - Density Bought by Selling Margin
+\[
+DWPD = \frac{TBW}{Capacity_{TB} \times WarrantyYears \times 365}
+\]
 
-Why does a thumbnail-sized device hold terabytes? Because we stopped storing 1 bit per cell.
+For example, a 1 TB SSD rated at 600 TBW over five years has a nominal rating of:
 
-- Instead of just "charged" or "not charged," we now store multiple voltage levels.
+\[
+\frac{600}{1 \times 5 \times 365} \approx 0.329\ DWPD
+\]
 
-One NAND cell can store:
+That means an average of roughly 329 GB of host writes per day over the five-year rating period.
 
-- SLC (Single Level Cell) - 1 bit
-- MLC (Multi Level Cell)- 2 bits
-- TLC (Triple Level Cell) - 3 bits
-- QLC (Quad Level Cell)- 4 bits
+It does **not** mean the drive is guaranteed to fail after exactly 600 TB, nor that every workload consumes endurance at the same rate. TBW is a rated endurance measure under defined conditions, not a countdown timer.
 
-More bits per cell means:
+The relationship between raw NAND endurance and host writes depends on write amplification, wear levelling, spare capacity and workload. A rough conceptual relationship is:
 
-- *Narrower voltage margins*
-- *Slower reads (multiple sensing passes)*
-- *Higher error rates*
-- *Lower endurance ( PE Cycles )*
-- **SLC:** Robust but expensive
-- **TLC/QLC:** Dense but fragile
+\[
+HostWrites \approx \frac{RawNANDCapacity \times P/E\ cycles}{WriteAmplification}
+\]
 
-Density is not free.
+This is useful for understanding the variables. It is not a substitute for the drive's rated TBW or a vendor's qualification method.
 
-- It is a controlled degradation of per-cell strength.
-- We traded physics margin for capacity, and that trade bleeds into performance consistency and lifespan.
-- *This is how we get terabytes of storage in a thumbnail-sized device* - by sacrificing the speed and endurance of each individual cell for density.
+### Consumer, USB and enterprise devices
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFXWRStHksjVQ/article-inline_image-shrink_1500_2232/B56ZyTiz9pI0AU-/0/1772001903345?e=1796860800&v=beta&t=lmO-PniA36gpz5ogGXYQxq92akPiP3adMgL0jxOrOf0)
+It is tempting to assign fixed P/E cycle counts and NAND types to "laptop SSD", "USB pen drive" and "cloud SSD". That is not reliable.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEzEnnfgbXRlQ/article-inline_image-shrink_1000_1488/B56ZyVv4YwKgAY-/0/1772038883392?e=1796860800&v=beta&t=kJPntZNbVlAZRP5F6vn5JaS54lrkGM2z-dv0scenmQA)
+A laptop SSD may use TLC or QLC. USB drives vary enormously in NAND, controller quality, spare area and sustained-write behaviour. Enterprise SSDs are sold with explicit workload and endurance ratings, and may include power-loss protection and other data-centre features.
 
----
+Cloud block-storage services add another layer of abstraction. A cloud volume's media, controller, replication and caching implementation may not be disclosed. You should not infer that a particular service uses TLC, eMLC or QLC, or assume a particular hidden over-provisioning percentage, unless the provider documents it.
 
-### Devices You Use Every Day - Real PE Cycle Context
+The useful comparison is not "consumer versus enterprise NAND" as a slogan. It is the actual service contract:
 
-## A couple of concepts first
+- What performance is guaranteed?
+- What endurance information is published?
+- What happens when the workload exceeds the rated envelope?
+- Is performance consistent under sustained writes?
+- What durability and availability guarantees are provided?
 
-***TBW*** -> **Total Bytes Written** (measured in Terabytes), and it represents the "warranty life" of the drive, not its storage capacity. When you see **"600 TBW"**, it means you can overwrite the entire drive roughly **600 times.**
-
-***DWPD*** -> Drive Writes Per Day ( indicates **how many times you can overwrite** the drive's **entire capacity every single day** throughout its warranty period )
-
-### Typical Laptop SSD
-
-- NAND: TLC (3 bits in a cell, almost always)
-- PE cycles: ~1,000–3,000
-- Rated TBW: e.g., 600 TBW for 1TB drive
-- Overprovisioning: ~7–10% hidden
-
-You rarely exhaust it because:
-
-- Consumer workloads are read-heavy
-- Daily write volume is modest
+You are buying a service and its guarantees, not just a NAND cell.
 
 ---
 
-### USB Pen Drive
+## A simple write example
 
-- NAND: Often QLC ( 4 bits in a cell) or low-binned TLC ( 3 bits in a cell )
-- PE cycles: ~200–1,000
-- Minimal overprovisioning
-- Weak controller
+![Diagram accompanying A Simple Write Example](/images/articles/ssds-the-black-box-we-stopped-questioning/image-006.webp)
 
-That is why:
-
-- They slow down dramatically under sustained writes
-- They degrade quickly under heavy write workloads
-- They are terrible for databases
-
----
-
-### Cloud Provider SSDs
-
-Cloud providers do not use cheap QLC for primary block storage.
-
-They typically use:
-
-- Enterprise TLC ( 3 bits in a cell)
-- Or eMLC ( Enterprise Multi-Level Cell ( 2 bits in a cell) )
-- Higher-grade NAND binning
-- Heavy overprovisioning (often 20–30% or more internally)
-- Firmware tuned for consistent latency
-
-Typical endurance targets:
-
-- 1–3 Drive Writes Per Day (DWPD)
-- 5-year lifecycle
-- Predictable latency under load
-
-You are paying for:
-
-- Better NAND
-- Better firmware
-- Larger spare area
-- Replacement guarantees
-
----
-
-## A Simple Write Example
-
-![](https://media.licdn.com/dms/image/v2/D5612AQESdQqTTyHWvw/article-inline_image-shrink_1500_2232/B56ZyVxdIXIIAU-/0/1772039296517?e=1796860800&v=beta&t=MxeUbje4f81g0FEqpVlynzKM0G3pGxOdVHa3-zXa_6E)
+Let's use deliberately simplified geometry to understand the mechanism.
 
 Assume:
 
-- Page size = 4 KB
-- Block size = 256 pages = 1 MB
+- NAND page size: 4 KB.
+- Erase block: 256 pages.
+- Erase block size: 1 MB.
 
-**First Write:** You write 4 KB. The controller programs an empty page. Clean. Simple.
+These are illustrative values, not a claim about a particular SSD.
 
-**Overwrite the Same 4 KB:** You update that same 4 KB. But NAND cannot overwrite a programmed page. So the SSD:
+**First write**
 
-1. Writes the new data to another empty page
-2. Marks the old page invalid
-3. Updates the logical mapping
+The controller programs an available page with 4 KB of data.
 
-This is an out-of-place update. Garbage is born.
+**Update the same logical 4 KB**
 
-**When Space Runs Out:** Eventually, the block contains a mix of valid and invalid pages. To reclaim space, the SSD must:
+The controller writes the new version to another available physical page and updates its mapping. The old page becomes invalid.
 
-1. Copy all valid pages to a new block
-2. Erase the entire 1 MB block
-3. Return it to the free pool
+**Reclaim the block**
 
-To logically rewrite 4 KB, the device may internally move hundreds of KB and erase 1 MB.
+At some point, the controller selects a block containing both valid and invalid pages. It must:
 
-- That is the asymmetry in action: Write small. Erase big.
-- From this mismatch emerge garbage collection, wear leveling, and write amplification.
+1. Copy the valid pages to another location.
+2. Erase the entire block.
+3. Return the erased block to the free pool.
 
----
+The host asked to update 4 KB. The controller may have to relocate much more than 4 KB to make progress.
 
-## Write Amplification - The Multiplication Nobody Budgets
+The amount of relocation depends on how many pages in the victim block are still valid, the garbage-collection policy, available spare capacity and the workload.
 
-If your 4KB update eventually causes 2MB of data to be moved during garbage collection:
+That is the asymmetry in action:
 
-**Write Amplification = 2MB / 4KB = 512**
-
-- You asked for 4KB. The device internally shuffled megabytes.
-
-This extra movement:
-
-- Consumes erase cycles
-- Burns internal bandwidth
-- ***Increases latency under sustained load***
-- Under light workloads, you do not see it.
-- Under heavy random writes, arithmetic surfaces.
-- Latency variance spikes. Endurance drops.
-
-The SSD did not "become slow." You crossed a mathematical threshold.
+**Write a small amount. Reclaim a much larger unit.**
 
 ---
 
-## Wear Leveling - Engineering Against Hotspots
+## Write amplification - the multiplication nobody budgets
 
-If certain logical addresses are updated frequently, their physical blocks would fail early.
+Write amplification is a ratio, not a synonym for "bytes moved".
 
-- So the controller constantly remaps logical addresses to different physical locations.
-- Hot logical blocks are rotated across colder physical blocks.
-- The goal is synchronized aging - not peak performance, but survival.
+At the SSD level:
 
-This constant remapping is invisible to you. But it adds metadata complexity, DRAM usage, and background movement.
+\[
+SSD\ WAF = \frac{NAND\ bytes\ programmed}{Host\ bytes\ written}
+\]
 
-### The 5 Tyre Car Analogy To Understand Wear Leveling
+If the host writes 1 GB and the NAND programming attributable to those writes is 2 GB, the device-level write amplification is 2.
 
-Imagine 5 tyres. You always use 4.
+The ratio depends on workload and device state. Random versus sequential writes, request size, queue depth, free space, TRIM information, over-provisioning, data lifetime and garbage-collection policy can all affect it.
 
-One wears out early. You waste potential lifetime.
+Consider the often-quoted 4 KB versus 2 MB example.
 
-Instead: Rotate tyres. Distribute wear evenly.
+If 2 MB of NAND programming is genuinely attributable to a 4 KB host write over a correctly defined measurement interval, the ratio is:
 
-SSD does same:
+\[
+\frac{2\ MB}{4\ KB} = 512
+\]
 
-- Move cold data
-- Spread erase cycles
-- Maximize total lifetime
+That is a valid piece of arithmetic. It is not a representative write-amplification factor for an ordinary SSD update. Nor can we infer that ratio merely because 2 MB of data was copied or relocated during a garbage-collection episode. We need to know how much NAND was programmed and how much host data was written over the same accounting boundary.
 
----
-
-## The Flash Translation Layer - The Real Product
-
-The NAND chips are commodities. The real differentiation is the Flash Translation Layer.
-
-The FTL:
-
-- ***Maps logical addresses -> physical pages***
-- Tracks valid vs stale pages
-- Schedules garbage collection
-- Implements wear leveling
-- Decides when to trigger compaction
-
-It is effectively a log-structured storage engine implemented in firmware.
-
-- Two drives with identical NAND can behave very differently because their FTL policies differ.
-- *When you buy an SSD, you are buying controller intelligence. Not just flash.*
+The distinction matters. If we want to reason about endurance, we need measured bytes written, not a dramatic but ambiguous description of internal movement.
 
 ---
 
-## Garbage Collection - The Latency Cliff
+## Wear levelling and the Flash Translation Layer
 
-Garbage Collection is the FTL reclaiming space:
+If the same physical blocks were repeatedly programmed and erased, they would wear out before the rest of the device.
 
-1. Identify blocks with many stale pages
-2. Copy valid pages elsewhere
-3. Erase the block
-4. Return it to free pool
+Wear levelling distributes erase cycles across the available NAND. The controller tracks physical block usage and makes placement decisions to avoid concentrating wear in a small region.
 
-- Under idle conditions, GC is smooth.
-- Under sustained random write pressure, GC competes with foreground IO.
+The Flash Translation Layer is responsible for much of this work.
 
-Now you have host writes, internal relocations, and erase operations all contending for internal bandwidth.
+It typically handles:
 
-- This is where SSDs exhibit latency cliffs.
-- Not because they are "unreliable."
-- But because you exhausted slack space and the arithmetic caught up.
+- Mapping logical block addresses to physical flash locations.
+- Tracking valid and invalid data.
+- Selecting blocks for garbage collection.
+- Managing wear levelling.
+- Maintaining metadata and recovery information.
+- Coordinating internal parallelism and background work.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQErI7vVnBZV2g/article-inline_image-shrink_1500_2232/B56ZyVy6BZI0AU-/0/1772039676604?e=1796860800&v=beta&t=LO_iA4qP-RECfx3YFK0xeOt7gP2xNZbPA5ScV-JO7ZA)
+Two SSDs with similar NAND can behave differently because their controllers, firmware, spare capacity and workload handling differ.
 
----
-
-## When Storage Physics Leaks Into Database Design
-
-Once you accept:
-
-- No overwrite in place
-- Erase at block granularity
-- Finite PE cycles
-- Write amplification as a multiplier
-
-Then database design stops being stylistic preference. It becomes survival strategy.
+The NAND is important. The controller is not an incidental detail.
 
 ---
 
-### The Mismatch - B-Trees on Log-Structured Hardware
+## Garbage collection - when background work becomes foreground latency
 
-Traditional relational databases, InnoDB-style engines, were born in the HDD era.
+Garbage collection reclaims blocks that contain invalid pages.
 
-B-Trees make sense when:
+A simplified cycle looks like this:
 
-- Random reads are expensive
-- In-place updates are allowed
-- Writes modify pages directly
+1. Select a block with enough invalid pages to make reclamation worthwhile.
+2. Copy its remaining valid pages elsewhere.
+3. Erase the block.
+4. Return it to the free pool.
 
-A B-Tree update typically means:
+![Diagram accompanying Garbage Collection - The Latency Cliff](/images/articles/ssds-the-black-box-we-stopped-questioning/image-010.webp)
 
-- Read page
-- Modify record
-- Write page back
-- Potential index page splits
+That work consumes internal bandwidth. Under sustained write pressure, garbage collection can compete with host writes for controller time, NAND channels and available free blocks.
 
-On SSDs, this hurts differently. Remember: SSDs cannot overwrite in place.
+This is one reason SSD performance can change under sustained workloads. A short benchmark on an empty drive may measure a different operating regime from a long-running random-write workload after the drive's cache and spare space have been exercised.
 
-- Even if the database thinks it is modifying a page, the page is written elsewhere.
-- The old page becomes stale. The block eventually undergoes GC.
+But garbage collection is not the only cause of latency variation. SLC caching, thermal throttling, controller contention, queue depth, firmware policy, background media management and host-side bottlenecks can also matter.
 
-Now add MVCC. An UPDATE creates a new version.
-
-- More churn. More stale pages. More garbage collection pressure.
-- The database thinks it wrote 16KB. The SSD internally may move megabytes.
-- That is write amplification stacking on write amplification. ***Database-level WA × SSD-level WA.*** Multiplierscompound.
+The practical lesson is to measure the device under the workload and fill state you expect in production. Do not extrapolate sustained behaviour from a short burst benchmark.
 
 ---
 
-### The Facebook Moment - Arithmetic at Scale
+## Over-provisioning - free space is part of the design
 
-Facebook ran massive MySQL infrastructure.
+An SSD needs spare physical capacity to manage invalid pages, garbage collection, wear levelling and retired blocks.
 
-They observed:
+Some spare area is reserved by the manufacturer. Additional user-visible capacity may be left unused, and TRIM or deallocate commands can tell the SSD which logical blocks no longer contain useful data.
 
-- SSD failure rates higher than expected
-- Write-heavy workloads burning drives
-- InnoDB B-Tree random updates causing high WA
+More available spare area can reduce the amount of valid data that must be moved during garbage collection and can improve write amplification. The benefit depends on workload and controller policy; it is not a fixed linear relationship.
 
-As discussed, in B-Tree engines:
+This is why a nearly full SSD can behave differently from an otherwise identical drive with more free space.
 
-- Updates modify pages in place (logically)
-- On SSD, this becomes out-of-place at flash level
-- Random write pattern increases internal copying
+But "95% full means the controller is starved" is too categorical. The impact depends on the drive's internal reserve, whether the host sends TRIM, the workload's write pattern and the controller's garbage-collection strategy.
 
-They built:
+The useful operational habit is simple:
 
-- ***RocksDB*** and then ***MyRocks***
+- Monitor device utilisation and endurance indicators.
+- Ensure the filesystem and device can communicate discarded blocks.
+- Leave capacity headroom when the workload is write-heavy.
+- Benchmark at realistic fill levels, not only on a fresh, empty drive.
 
-LSM trees:
-
-- Buffer writes in memory
-- Flush sequentially
-- Compact in batches
-
-Logical write amplification exists in LSM. But physical pattern becomes more sequential.
-
-Sequential writes:
-
-- Fill blocks more cleanly
-- Reduce GC pressure
-- Lower physical WA
-
-Result: Lower SSD wear. Better endurance. Better cost profile at scale.
-
-This was not academic. It was production economics.
+Free space is not necessarily wasted capacity. It can be part of the performance and endurance budget.
 
 ---
 
-### Why LSM Trees Fit SSDs
+## When storage physics leaks into database design
 
-An LSM-tree embraces the log-structured nature of flash.
+Now connect the device to the database.
 
-- Instead of modifying pages in place, writes go sequentially into memtables
-- Flushed to immutable SST files
-- Compaction merges files sequentially
+A database does not usually issue commands to individual NAND pages. It writes logical blocks through a filesystem or block interface. The SSD controller then maps those logical blocks to physical flash.
 
-Benefits:
+That means a database's write pattern influences the device's work, but the relationship is indirect.
 
-- Sequential writes reduce internal fragmentation
-- Large, batched rewrites reduce small random churn
+### B-trees and page-oriented engines
 
-You still have write amplification - compaction is not free - but it is controlled, predictable, and aligned with the erase-block model.
+A B-tree stores data in pages. An update may dirty a data page, an index page, or both. The database may also write to a write-ahead log (WAL), create MVCC versions, perform checkpoints and later reclaim obsolete versions.
 
-- **LSMs cooperate with flash.**
-- **B-Trees pretend flash behaves like disk.**
+The database's logical page update is not a physical NAND overwrite. The SSD FTL handles the physical placement.
 
-That difference matters under sustained write load.
+That does not make B-trees inherently wrong for SSDs. They remain useful for many workloads, including workloads with point lookups, range scans and predictable read paths.
+
+The important question is what the complete write path costs:
+
+- How many database pages are dirtied?
+- How much WAL is generated?
+- How much work is caused by index maintenance and page splits?
+- How much background vacuuming or checkpointing occurs?
+- How many bytes reach the block device?
+- How many NAND bytes are ultimately programmed?
+
+A B-tree can generate significant write traffic, but the exact amplification depends on the database, schema, indexes, workload and configuration.
+
+### LSM trees and append-oriented engines
+
+An LSM-tree takes a different approach.
+
+Writes are first accumulated in memory, commonly in a memtable, and later flushed into immutable sorted files (SSTables). Background compaction merges those files and discards obsolete versions.
+
+This can turn many small random updates into larger sequential writes. That pattern can be attractive for flash.
+
+But LSM trees do not eliminate write amplification. They move much of it into compaction.
+
+They can introduce:
+
+- Compaction write amplification.
+- Read amplification.
+- Space amplification.
+- Write stalls when compaction cannot keep up.
+- Latency variation during background work.
+
+An LSM engine is not automatically faster or more durable than a B-tree engine. It is a different set of trade-offs.
+
+**The right question is not B-tree versus LSM as ideology. It is which write path fits the workload, latency objective, storage device and operational budget.**
+
+### The Facebook/MyRocks example
+
+Facebook's MyRocks work is a useful production example.
+
+Facebook wanted to keep using MySQL while benefiting from RocksDB's storage efficiency. Its engineering write-up describes InnoDB's space and write-amplification inefficiencies for its flash-backed workloads, and explains why it integrated RocksDB as a MySQL storage engine.
+
+The comparison was not simply "B-trees are bad, LSM is good". The reported results depended on Facebook's data, workload, compression, configuration and measurement setup.
+
+The broader lesson is more useful:
+
+A storage engine's internal write pattern can materially affect both the amount of data written and the amount of work the SSD performs.
+
+That is why the database write path and the device write path should be measured together.
 
 ---
 
-### But LSM Is Not Magic Either
+## The multiplication across layers
 
-Let us not romanticize it. LSMs introduce:
+We often talk about application writes, database writes and NAND writes as if they were the same number.
 
-- Compaction storms
-- Read amplification
-- Space amplification
-- If compaction falls behind, latency spikes.
-- If your workload is read-heavy and point-lookup dominant, B-Trees may still win.
+They are not.
 
-This is not about ideology. It is about matching workload shape to storage physics.
+Define three measurement boundaries over the same workload and time window:
 
----
+- **Application logical bytes:** the data the application intends to persist.
+- **Block-device host bytes:** the bytes submitted to the SSD by the operating system/database stack.
+- **NAND programmed bytes:** the bytes the SSD actually programs into flash.
 
-### The Multiplication You Rarely Calculate
+Then:
 
-*Let us formalize what is actually happening.*
+\[
+Database\ WA = \frac{BlockDeviceHostBytes}{ApplicationLogicalBytes}
+\]
 
-At a high level:
+\[
+SSD\ WA = \frac{NANDProgrammedBytes}{BlockDeviceHostBytes}
+\]
 
-**Total Physical NAND Writes = Application Writes × Database WA × SSD WA**
+And, when the boundaries and measurement windows line up:
 
-Where:
+\[
+Total\ WA = Database\ WA \times SSD\ WA
+\]
 
-- **Application Writes:** Logical data your system thinks it wrote
-- **Database WA:** Amplification from MVCC, compaction, page splits, WAL, etc
-- **SSD WA:** Amplification from garbage collection, wear leveling, block erasures
+This is the useful multiplication. It is only meaningful if the counters describe compatible data and time windows. Replication, WAL, filesystem metadata, compression, caching and background maintenance must be accounted for consistently.
 
-Most teams only look at the first term. The device suffers from the product of all three.
+### A worked example
 
-### Step 1 - Application-Level Writes
-
-Suppose your system ingests **100 MB/sec** of logical writes.
+Suppose an application produces 100 MB/s of logical writes.
 
 Over one day:
 
-- 100 MB/sec × 86,400 sec ≈ **8.64 TB/day**
+\[
+100\ MB/s \times 86,400s = 8.64\ TB/day
+\]
 
-That feels manageable. Now the multiplication begins.
+Now suppose the database sends 4 times that amount to the block device:
 
-### Step 2 - Database Write Amplification
+\[
+8.64 \times 4 = 34.56\ TB/day
+\]
 
-**Case A - B-Tree Style Engine**
+And suppose the SSD's measured write amplification over the same workload is 2:
 
-An update may cause:
+\[
+34.56 \times 2 = 69.12\ TB/day
+\]
 
-- Data page rewrite
-- Index page rewrite
-- WAL append
-- Occasional page splits
+Under those assumptions, the device programs about 8 times as many NAND bytes as the application logically wrote.
 
-Effective Database WA might be **3× to 10×** depending on workload. Let us be conservative:
+This is an illustration, not a benchmark. The factors are not constants. A different schema, index set, compaction policy, fill level or write pattern can change them substantially.
 
-- Database WA = 5
-- 8.64 TB/day × 5 = **43.2 TB/day** written to the block device
-
-And we are still not at NAND.
-
-**Case B - LSM Engine**
-
-LSM systems reduce random in-place churn but introduce compaction. Depending on configuration, compaction can cause **2× to 20×** rewrite of data over time. Let us assume:
-
-- Database WA = 4
-- 8.64 TB/day × 4 = **34.56 TB/day** to the SSD
-
-Better. But still amplified.
-
-### Step 3 - SSD Write Amplification
-
-Now the Flash Translation Layer enters. Because of garbage collection, block-level erase asymmetry, wear leveling, and fragmentation, the SSD itself may introduce a WA factor between **1.2× and 5×**.
-
-- Under healthy over-provisioning and sequential workloads: maybe ~1.3×
-- Under random, high-utilization workloads: can spike much higher
-
-Let us assume:
-
-- SSD WA = 2
-
-Now calculate total NAND writes.
-
-For the LSM case:
-
-- 34.56 TB/day × 2 = **69.12 TB/day**
-
-Your application thought it wrote 8.64 TB. The NAND endured ~69 TB. **An 8× multiplier.** And we used moderate assumptions.
+The point is to measure each boundary instead of guessing.
 
 ---
 
-### Endurance Budget - Now It Gets Real
+## Endurance arithmetic - why the 43-day calculation is wrong
 
-Assume:
+It is tempting to take a 1 TB drive, multiply it by 3,000 P/E cycles and conclude that it can absorb 3,000 TB of NAND writes.
 
-- 1 TB SSD
-- 3,000 PE cycles (typical TLC class)
-- Effective usable lifetime writes ≈ 3,000 TB (simplified, ignoring OP and ECC overhead)
+That shortcut hides several assumptions:
 
-If NAND sees 69 TB/day:
+- The raw NAND capacity equals the user-visible capacity.
+- Every block has the same endurance.
+- Wear levelling is perfect.
+- The device's write amplification is known.
+- Retention, error-rate and other qualification requirements do not constrain the rating.
+- There is no spare area or retired-block complexity to account for.
 
-- 3,000 TB / 69 TB/day ≈ **43 days**
+Even if the arithmetic is useful as a rough physical intuition, it is not a drive-life prediction.
 
-Forty-three days. Even if real-world factors extend this, the direction is obvious. Small inefficiencies compound violently.
+The 69.12 TB/day in the preceding example is a hypothetical NAND-write rate. Dividing a hypothetical 3,000 TB budget by that number to predict 43 days gives a false sense of precision.
 
-Now imagine:
+For operational planning, start with the SSD's rated TBW or DWPD and compare it with measured host writes under the vendor's stated workload assumptions. If device-level NAND-write counters are exposed, use them to understand the actual write-amplification behaviour.
 
-- Replication factor 3
-- Backup rehydration
-- Rebalancing
-- Index rebuilds
-
-Your write budget collapses faster than intuition predicts.
+Do not derive a product's life expectancy from a generic TLC cycle count.
 
 ---
 
-## Layered Amplification - The Real Enemy
+## What to measure in production
 
-Write amplification is **multiplicative** across layers.
+If storage is part of your latency or cost problem, measure the boundaries separately.
 
-If:
+**At the application and database layer:**
 
-- Database WA = 4
-- SSD WA = 2
-- Total WA = 8
+- Logical bytes written per second.
+- WAL bytes generated.
+- Database page writes and checkpoint activity.
+- Compaction bytes and pending compaction work for LSM engines.
+- Vacuum or reclamation activity where applicable.
+- Write latency percentiles, not just averages.
 
-If you improve SSD WA from 2 to 1.5:
+**At the block-device layer:**
 
-- Total WA becomes 6
-- That 25% improvement at the device level yields a 25% increase in lifetime
+- Host bytes written.
+- Queue depth and utilisation.
+- I/O latency distribution.
+- Discard/TRIM behaviour.
+- Device temperature and throttling indicators.
 
-But if database WA spikes from 4 to 8 due to poor compaction tuning:
+**At the SSD layer, where the device exposes them:**
 
-- Total WA = 16
-- You just halved endurance
+- Data units written or host writes.
+- NAND writes or vendor-specific write-amplification counters.
+- Percentage used / endurance indicators.
+- Media and data-integrity errors.
+- Available spare and critical warnings.
 
-The dominant multiplier wins. This is why shallow optimization at one layer while ignoring another is naive.
+Not every cloud volume exposes physical NAND counters. In that case, use the metrics the provider makes available and avoid pretending that host bytes are NAND bytes.
 
----
-
-## The Fiction of the 4KB Block
-
-We like to believe storage is standardized.
-
-- 4KB blocks.
-- Clean alignment.
-- Predictable behavior.
-
-That is true at the OS interface. It is not true inside the SSD.
-
-- NAND page sizes vary.
-- Erase blocks are megabytes in size.
-- Vendors do not disclose exact block geometry or FTL mapping granularity.
-
-You are writing against an abstraction whose real physical boundaries are hidden.
-
-And erase still happens at block granularity.
-
-If your workload causes partial-block invalidation repeatedly, the FTL must relocate valid pages elsewhere before erasing. *Relocation means amplification.*
+The objective is not to collect every counter. It is to know which layer is creating the extra work.
 
 ---
 
-## Designing for Unknown Geometry - The Aerospike Example
+## The architectural shift
 
-Aerospike made a deliberate choice years ago to cap object sizes around 1MB.
+In the HDD era, we spent a lot of time optimising for seeks.
 
-Why?
+With SSDs, random access became dramatically cheaper, but write amplification, garbage collection, endurance and controller behaviour remained important.
 
-Because erase blocks are typically on the order of megabytes.
+That changes the questions we should ask:
 
-Writing in large, contiguous chunks reduces the probability of scattering writes across many blocks and triggering excessive relocation.
+- Are we writing more data than the application actually needs to persist?
+- Are indexes and MVCC versions creating avoidable churn?
+- Is compaction keeping up with the workload?
+- Are we benchmarking after the device has reached steady state?
+- Are we measuring host writes or actual NAND writes?
+- Are we leaving enough free capacity for the expected workload?
 
-- 1MB was not magic.
-- It was a hardware-aligned compromise.
-- Large enough to respect erase economics. Small enough to remain practical.
+There is no universal answer that says "batch everything", "use LSM", or "keep the SSD below 70%". The correct choice depends on the workload and the device.
 
-### When Ecosystem Reality Interferes
-
-Later, customer pressure pushed them to change maximum object sizes higher - *toward 8MB.*
-
-- That made workloads more flexible.
-- But it also increased the likelihood of cross-block spillover and higher internal movement.
-
-This is the trade-off most systems ignore:
-
-- Logical freedom vs physical alignment.
-- The SSD will absorb the mismatch.
-- But it will charge you in write amplification.
+But there is one universal mistake: treating the SSD as an infinitely fast, infinitely rewritable black box.
 
 ---
 
-## The Hidden Role of Over-Provisioning
-
-When you buy a "1TB SSD", the actual raw NAND may be:
-
-- 1.1TB
-- 1.2TB
-- Sometimes 1.25TB or more
-
-Vendors often reserve 20%–30% of physical NAND as hidden spare area.
-
-Why?
-
-Because **free space is the lubricant of garbage collection.**
-
-More spare area means:
-
-- Lower SSD WA
-- Smoother GC
-- Better endurance
-
-This is not a feature.
-
-- It is breathing room.
-- When you fill an SSD to 95%, you are not being efficient. You are starving the controller.
-
----
-
-### Latency Is the First Symptom
-
-Before endurance collapses, performance warns you.
-
-- As utilization increases, free blocks shrink
-- GC frequency increases
-- Background relocation competes with foreground IO
-- Tail latency spikes
-
-You call it "***SSD jitter***".
-
-- It is not jitter.
-- It is the garbage collector fighting for eraseable blocks.
-- You crossed the free-space threshold where the system can no longer hide its asymmetry.
-
----
-
-## The Real Architectural Shift
-
-In the HDD era, we optimized for seeks.
-
-In the SSD era, we must optimize for amplification and erase efficiency. That means:
-
-- Reducing small random updates
-- Batching writes
-- Choosing storage engines aligned with flash behavior
-- Monitoring device-level write counters
-- Treating endurance as a first-class SLO
-
-*This is not premature optimization. This is respecting the substrate.*
-
----
-
-## The Uncomfortable Conclusion
+## The uncomfortable conclusion
 
 SSDs feel infinite because latency is low.
 
-- But they are finite because endurance is bounded.
+They are not infinite. NAND has finite endurance. The controller has finite bandwidth. Garbage collection competes for resources. The database can amplify writes before the device amplifies them again.
 
-Constraint did not disappear.
+The constraint did not disappear.
 
 It moved:
 
-- From audible mechanical delay to silent electrical asymmetry to background compaction to layered write multiplication
+- From mechanical movement to electrical state.
+- From visible seeks to hidden relocation.
+- From a single write path to amplification across layers.
+- From obvious latency to background work that surfaces under sustained load.
 
-If you ignore the multiplication across layers:
+If you ignore the path from application bytes to database bytes to NAND bytes, you are not really measuring the cost of a write.
 
-- Application × Database × Device
-
-The arithmetic will eventually assert itself.
-
-- Usually in production.
-- Usually at scale.
+You are measuring only the part the abstraction allows you to see.
 
 > The black box was never magic. We just stopped questioning it.
+
+---
+
+## Further reading
+
+- [SNIA - What is an SSD?](https://www.snia.org/education/what-is-ssd)
+- [SNIA - Endurance of NVMe, SAS and SATA SSDs](https://www.snia.org/sites/default/files/SSSI/NVMe_SAS_SATA_Endurance_White_Paper.pdf)
+- [Meta Engineering - MyRocks: A space- and write-optimized MySQL database](https://engineering.fb.com/2016/08/31/core-infra/myrocks-a-space-and-write-optimized-mysql-database/)
+- [IBM Research - Write amplification analysis in flash-based solid state drives](https://research.ibm.com/publications/write-amplification-analysis-in-flash-based-solid-state-drives)
+- [Emmanuel Goossaert - Coding for SSDs](https://codecapsule.com/2014/02/12/coding-for-ssds-part-1-introduction-and-table-of-contents/)

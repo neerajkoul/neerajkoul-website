@@ -2,21 +2,18 @@
 title: Stop Treating High CPU Utilization as a Production Incident
 description: Stop Treating High CPU Utilization as a Production…
 pubDate: '2026-11-20'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 29 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/stop-treating-high-cpu-utilization-as-a-production-incident.svg
-sourceUrl: https://www.linkedin.com/pulse/stop-treating-high-cpu-utilization-production-incident-neeraj-koul-peuec
-sourceImages:
-- https://media.licdn.com/mediaD5612AQEt_e_7E9oZAg
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQEt_e_7E9oZAg)
 
-# [Stop Treating High CPU Utilization as a Production Incident](https://www.linkedin.com/pulse/stop-treating-high-cpu-utilization-production-incident-neeraj-koul-peuec)
+# Stop Treating High CPU Utilization as a Production Incident
 
 *CPU utilization, load average, hyperthreading, Linux scheduling, Kubernetes CPU limits, and why a green dashboard doesn't necessarily mean a healthy system.*
 
@@ -70,6 +67,16 @@ Let's start with a simple example.
 
 Your dashboard reports:
 
+```text
+CPU utilization:      100%
+Request throughput:   10,000 requests/second
+P99 latency:          40 ms
+Error rate:           0.01%
+Request queue:        Stable
+```
+
+
+
 *What exactly is wrong?*
 
 - **Nothing**, based on these observations.
@@ -81,6 +88,16 @@ The machine is doing useful work, the application is making progress, and reques
 ---
 
 Now consider another machine:
+
+```text
+CPU utilization:        45%
+P99 latency:            900 ms
+Request queues:         Growing
+Load average:           25
+Blocked tasks:          Several
+```
+
+
 
 ---
 
@@ -108,6 +125,14 @@ Linux maintains cumulative CPU accounting statistics, exposed through "***/proc/
 
 A typical excerpt looks something like this:
 
+```text
+cpu  12000  200  4000  80000  500  100  200  0  0  0
+cpu0 3000   50   1000  20000  100   25   50  0  0  0
+cpu1 3000   50   1000  20000  100   25   50  0  0  0
+```
+
+
+
 The first line, , represents aggregate accounting across all logical CPUs.
 
 The subsequent lines provide accounting for individual logical CPUs.
@@ -127,17 +152,66 @@ These are cumulative counters, generally reported in ***USER\_HZ*** clock ticks.
 
 Tools such as ***top****,* ***mpstat*** and ***vmstat*** take observations at different points in time and calculate the differences.
 
+```text
+       SAMPLE 1                  SAMPLE 2
+          |                         |
+          v                         v
+     CPU counters              CPU counters
+          |                         |
+          +------------+------------+
+                       |
+                       v
+                 Calculate deltas
+                       |
+                       v
+              Time spent in each
+                  CPU state
+                       |
+                       v
+               Calculate percentages
+```
+
+
+
 Conceptually:
 
 For a simplified calculation:
+
+```text
+CPU utilization = (Total time - Idle time)
+                  ------------------------- x 100
+                         Total time
+```
+
+
 
 Suppose we observe a CPU over a one-second interval.
 
 - It spends 750 milliseconds executing work and 250 milliseconds idle.
 
+```text
+CPU utilization = (1000 - 250) / 1000 x 100
+
+                = 75%
+```
+
+
+
 The same principle applies to multiple logical CPUs.
 
 - If a machine has eight logical CPUs and they collectively spend six CPU-seconds doing work during one second of wall-clock time:
+
+```text
+Total available CPU time = 8 CPU-seconds
+
+CPU time consumed        = 6 CPU-seconds
+
+Aggregate utilization   = 6 / 8 x 100
+
+                         = 75%
+```
+
+
 
 One important accounting detail: ***I/O wait is not CPU execution time.***
 
@@ -163,6 +237,25 @@ Imagine an eight-logical-CPU machine. For simplicity, let's initially assume *on
 
 All eight CPUs are executing work.
 
+```text
+                 8 CPU CORES
+
+    CPU 0  [ Thread 1  ]
+    CPU 1  [ Thread 2  ]
+    CPU 2  [ Thread 3  ]
+    CPU 3  [ Thread 4  ]
+    CPU 4  [ Thread 5  ]
+    CPU 5  [ Thread 6  ]
+    CPU 6  [ Thread 7  ]
+    CPU 7  [ Thread 8  ]
+
+    Runnable threads: 8
+    CPU utilization:  100%
+    CPU backlog:     None
+```
+
+
+
 The processor is fully occupied, but there is no competing runnable work waiting for CPU time.
 
 This is not necessarily a problem.
@@ -174,6 +267,35 @@ This is not necessarily a problem.
 Now imagine that 40 threads are continuously runnable.
 
 The machine still has only eight execution slots.
+
+```text
+                 8 CPU CORES
+
+    CPU 0  [ Thread 1  ]
+    CPU 1  [ Thread 2  ]
+    CPU 2  [ Thread 3  ]
+    CPU 3  [ Thread 4  ]
+    CPU 4  [ Thread 5  ]
+    CPU 5  [ Thread 6  ]
+    CPU 6  [ Thread 7  ]
+    CPU 7  [ Thread 8  ]
+
+             COMPETING FOR CPU
+
+    Thread  9   Thread 10   Thread 11
+    Thread 12   Thread 13   Thread 14
+    Thread 15   Thread 16   Thread 17
+    Thread 18   Thread 19   Thread 20
+    Thread 21   Thread 22   Thread 23
+    Thread 24   Thread 25   Thread 26
+    Thread 27   Thread 28   Thread 29
+    Thread 30   Thread 31   Thread 32
+    Thread 33   Thread 34   Thread 35
+    Thread 36   Thread 37   Thread 38
+    Thread 39   Thread 40
+```
+
+
 
 The operating system scheduler must distribute execution time among these threads.
 
@@ -206,6 +328,12 @@ On Linux, load average represents the average number of tasks in either:
 
 Linux exposes three load-average values, representing exponentially smoothed averages over the last 1, 5 and 15 minutes.
 
+```text
+load average: 8.00, 12.00, 10.00
+```
+
+
+
 For example:
 
 These are three separate time-window averages.
@@ -222,6 +350,13 @@ The number of logical CPUs becomes relevant when we interpret that value.
 
 Consider an eight-logical-CPU machine:
 
+```text
+Machine:      8 logical CPUs
+Load average: 8
+```
+
+
+
 It is tempting to conclude that the machine is at 100% CPU utilization.
 
 That conclusion would be incorrect.
@@ -230,15 +365,43 @@ Load average does not tell us how much CPU time was actually consumed. It tells 
 
 We can normalize it against the number of logical CPUs as a rough heuristic:
 
+```text
+Load per logical CPU = Load average / Logical CPUs
+```
+
+
+
 But this is an interpretation we perform. Linux does not normalize the load average itself.
 
 ---
 
 Let's compare two machines.
 
+```text
+Logical CPUs:       8
+CPU utilization:  100%
+Load average:       8
+
+Runnable tasks:     8
+D-state tasks:      0
+```
+
+
+
 **Machine A**
 
 The machine may be doing useful work across all its CPUs, with little or no CPU queueing.
+
+```text
+Logical CPUs:       8
+CPU utilization:   45%
+Load average:      24
+
+Runnable tasks:     2
+D-state tasks:     22
+```
+
+
 
 ---
 
@@ -273,6 +436,38 @@ Take an Intel server with eight physical cores and Hyper-Threading enabled.
 
 The operating system sees 16 logical CPUs.
 
+```text
+                 PHYSICAL CPU PACKAGE
+
+    +------------------------------------------+
+    |                                          |
+    |  PHYSICAL CORE 0                         |
+    |  +---------------+  +---------------+    |
+    |  | Logical CPU 0 |  | Logical CPU 1 |    |
+    |  +---------------+  +---------------+    |
+    |       Shared execution resources         |
+    |                                          |
+    |  PHYSICAL CORE 1                         |
+    |  +---------------+  +---------------+    |
+    |  | Logical CPU 2 |  | Logical CPU 3 |    |
+    |  +---------------+  +---------------+    |
+    |       Shared execution resources         |
+    |                                          |
+    |                  ...                     |
+    |                                          |
+    |  PHYSICAL CORE 7                         |
+    |  +---------------+  +---------------+    |
+    |  | Logical CPU 14|  | Logical CPU 15|    |
+    |  +---------------+  +---------------+    |
+    |                                          |
+    +------------------------------------------+
+
+             8 physical cores
+             16 logical CPUs
+```
+
+
+
 **So, did Intel just double the processing capacity?**
 
 - No.
@@ -302,6 +497,27 @@ Consider a thread that is waiting for data from memory.
 - Its execution may stall because the required cache line hasn't arrived.
 - Without another runnable thread, some execution resources might remain underutilized during that period.
 - With SMT, the processor can execute instructions from another hardware thread while the first thread is stalled, provided the available execution resources and dependencies permit it.
+
+```text
+             WITHOUT SMT
+
+    Thread A:
+    [Execute][Execute][Memory wait][Idle][Execute]
+
+
+
+             WITH SMT
+
+    Thread A:
+    [Execute][Execute][Memory wait][  ][Execute]
+
+    Thread B:
+    [Execute][Execute][Execute][Execute][Execute]
+
+    Both contexts share physical core resources.
+```
+
+
 
 This is a simplified illustration, but it captures the idea.
 
@@ -339,6 +555,17 @@ It is a design trade-off, not evidence that ARM inherently cannot implement SMT.
 
 ### Why this matters in production
 
+```text
+       X86 SERVER             ARM SERVER
+
+    Physical cores: 16     Physical cores: 16
+    Threads/core:    2     Threads/core:    1
+    Logical CPUs:   32     Logical CPUs:   16
+    SMT:            Yes    SMT:            No
+```
+
+
+
 Consider:
 
 - The x86 machine exposes twice as many schedulable hardware threads, **but it does not necessarily deliver twice the throughput**.
@@ -362,6 +589,16 @@ Unfortunately, many configurations treat them as a pair that must always be spec
 
 I don't think that's a good default for general-purpose application workloads.
 
+```text
+resources:
+  requests:
+    cpu: "2"
+  limits:
+    cpu: "4"
+```
+
+
+
 ---
 
 Consider:
@@ -380,6 +617,14 @@ These are fundamentally different mechanisms.
 ---
 
 ### What happens when we specify a CPU request but no limit?
+
+```text
+resources:
+  requests:
+    cpu: "2"
+```
+
+
 
 Consider:
 
@@ -418,6 +663,31 @@ But the principle is straightforward:
 
 Consider a simplified node:
 
+```text
+                 KUBERNETES NODE
+                     16 CPUs
+
+    +--------------------------------------+
+    |                                      |
+    |  POD A                               |
+    |  CPU request: 2                      |
+    |  Actual usage: 5                     |
+    |                                      |
+    |  POD B                               |
+    |  CPU request: 4                      |
+    |  Actual usage: 4                     |
+    |                                      |
+    |  POD C                               |
+    |  CPU request: 2                      |
+    |  Actual usage: 1                     |
+    |                                      |
+    |  Remaining capacity: 6 CPUs          |
+    |                                      |
+    +--------------------------------------+
+```
+
+
+
 These numbers are illustrative, but they demonstrate the point.
 
 - A pod requesting two CPUs can use five when capacity is available, provided it isn't constrained by a CPU limit or another CPU affinity restriction.
@@ -446,11 +716,59 @@ For a simplified example, assume a 100 ms CFS bandwidth period.
 
 A two-CPU limit gives the container:
 
+```text
+    CPU quota = 2 x 100 ms
+
+              = 200 ms of aggregate
+                CPU time per 100 ms period
+```
+
+
+
 The container can consume this quota across multiple CPUs simultaneously.
+
+```text
+                 100 ms PERIOD
+
+    Core 0:  [ Running for 100 ms ]
+    Core 1:  [ Running for 100 ms ]
+
+    Total CPU time consumed = 200 ms
+
+    QUOTA EXHAUSTED
+
+    Remaining period: Container is throttled until quota
+    becomes available again.
+```
+
+
 
 - The application might have more work waiting.
 - The node might have 20 completely idle cores.
 - But the container is still restricted by its own configured quota.
+
+```text
+          KUBERNETES NODE: 32 CPUs
+
+    +---------------------------------------+
+    |                                       |
+    |  POD A: CPU LIMIT = 2                 |
+    |                                       |
+    |  QUOTA EXHAUSTED                      |
+    |  [ THROTTLED ]                        |
+    |                                       |
+    |  POD B:                               |
+    |  [ RUNNING ]                          |
+    |                                       |
+    |  POD C:                               |
+    |  [ RUNNING ]                          |
+    |                                       |
+    |  Remaining CPUs: IDLE                |
+    |                                       |
+    +---------------------------------------+
+```
+
+
 
 - The container cannot consume arbitrary spare CPU capacity beyond its quota.
 
@@ -619,11 +937,37 @@ Kubernetes introduces another interesting complication through the Horizontal Po
 - A common configuration is to scale a deployment based on average CPU utilization, with a target of 70%.
 - But utilization in this context is calculated **relative to the CPU request,** not simply the absolute capacity of the node.
 
+```text
+resources:
+  requests:
+    cpu: "1"
+```
+
+
+
 Consider:
 
 If the container consumes 700 millicores:
 
+```text
+CPU request:        1 CPU
+Actual consumption: 700m
+
+CPU utilization:    70%
+```
+
+
+
 Now imagine someone changes the request to 500 millicores.
+
+```text
+CPU request:        500m
+Actual consumption: 700m
+
+CPU utilization:   140%
+```
+
+
 
 - Nothing about the workload changed.
 - Nothing about the actual CPU consumption changed.
@@ -655,6 +999,30 @@ The latter remain important for scheduling and HPA utilization calculations.
 If I were building an operational dashboard for a Kubernetes service, *we should not make CPU utilization the centrepiece of application health monitoring.*
 
 We should monitor the relationship between resource consumption, resource pressure and application performance.
+
+```text
+    CPU UTILIZATION
+    How busy is the processor?
+             |
+             v
+
+    CPU SATURATION
+    Is runnable work waiting?
+             |
+             v
+
+    RESOURCE PRESSURE
+    How much time is the workload
+    losing because of contention?
+             |
+             v
+
+    APPLICATION HEALTH
+    Are latency, throughput and
+    reliability within expectations?
+```
+
+
 
 There are several metrics worth correlating.
 
@@ -688,6 +1056,12 @@ This is one of the more interesting Linux facilities that deserves attention.
 
 ***PSI measures the time tasks spend stalled because of resource contention.***
 
+```text
+some avg10=20.00
+```
+
+
+
 For CPU, the metric indicates the percentage of time during which at least one runnable task was waiting for CPU.
 
 For example:
@@ -698,7 +1072,19 @@ For example:
 
 You can inspect system-level pressure using:
 
+```text
+cat /proc/pressure/cpu
+```
+
+
+
 And on cgroup v2 systems, inspect the relevant workload cgroup:
+
+```text
+cat /sys/fs/cgroup/<path-to-cgroup>/cpu.pressure
+```
+
+
 
 ---
 
@@ -784,6 +1170,64 @@ We should look at a few signals together rather than treating any single metric 
 
 ### The diagnostic sequence
 
+```text
+              CPU utilization is high
+                       |
+                       v
+             Is application latency or
+                throughput degrading?
+                  /           \
+                NO             YES
+                |               |
+                v               v
+          Check capacity    Investigate CPU
+          and headroom      contention
+                |               |
+                |               v
+                |         Is run queue
+                |         consistently high?
+                |            /       \
+                |          YES        NO
+                |           |          |
+                |           v          v
+                |       Investigate   Investigate
+                |       CPU scheduling other bottlenecks
+                |       contention     (I/O, locks,
+                |           |          runtime, etc.)
+                |           v
+                |       Is there a
+                |       CPU quota?
+                |          /    \
+                |        YES     NO
+                |         |       |
+                |         v       v
+                |      Inspect   Investigate node-level
+                |      throttling contention, steal,
+                |      and quota  affinity and CPU profiles
+                |         |
+                |         v
+                |      Correlate with
+                |      latency and throughput
+                |         |
+                +---------+
+                       |
+              +--------+--------+
+              |                 |
+              v                 v
+       Performance healthy   Bottleneck identified
+              |                 |
+              v                 v
+       Is headroom enough?  Apply targeted fix:
+           /      \         quota, capacity,
+         YES      NO        application or
+          |        |        I/O optimization
+          v        v
+       No action  Plan capacity
+       needed     or scale
+```
+
+
+
 The distinction is important:
 
 High utilization with healthy application performance is primarily a capacity-planning question.
@@ -827,6 +1271,12 @@ We should also look at load average, but interpret it carefully.
 
 Linux Pressure Stall Information provides a useful view of how much time tasks are losing because of resource contention.
 
+```text
+some avg10=20.00
+```
+
+
+
 For CPU pressure, the metric tells us the percentage of time during which at least one runnable task was stalled waiting for CPU time.
 
 For example:
@@ -846,6 +1296,14 @@ Look at cgroup CPU statistics, particularly ***nr\_throttled*** and ***throttled
 - These indicate how often the container was throttled and how much time it spent being throttled.
 
 Monitoring systems commonly expose related metrics such as:
+
+```text
+container_cpu_cfs_throttled_periods_total
+
+container_cpu_cfs_throttled_seconds_total
+```
+
+
 
 The important question is not simply whether throttling exists.
 
@@ -899,6 +1357,12 @@ The runtime matters too.
 
 These are the commands we should start with on a Linux host or inside the relevant container, depending on the metric being investigated.
 
+```text
+uptime
+```
+
+
+
 ---
 
 **Load average**
@@ -911,6 +1375,12 @@ Remember that load average includes runnable tasks and tasks in uninterruptible 
 
 **Per-CPU utilization**
 
+```text
+mpstat -P ALL 1
+```
+
+
+
 Reports CPU utilization for each logical CPU at one-second intervals.
 
 This helps identify uneven distribution, individual CPUs being saturated, or workloads constrained by CPU affinity.
@@ -919,7 +1389,29 @@ This helps identify uneven distribution, individual CPUs being saturated, or wor
 
 **Runnable tasks, blocked tasks and context switches**
 
+```text
+vmstat 1
+```
+
+
+
 Pay particular attention to:
+
+```text
+r:  Runnable tasks, including tasks waiting for CPU time.
+
+b:  Tasks blocked in uninterruptible sleep.
+
+cs: Context switches per second.
+
+us: Time spent in user space.
+
+sy: Time spent in kernel space.
+
+wa: I/O wait.
+```
+
+
 
 - A persistently high relative to available logical CPUs can indicate CPU contention.
 - A high count points towards blocked tasks, often requiring an I/O investigation.
@@ -928,9 +1420,21 @@ Pay particular attention to:
 
 **Per-process CPU utilization**
 
+```text
+pidstat -u 1
+```
+
+
+
 Shows CPU consumption by individual processes at one-second intervals.
 
 Useful for identifying which process is actually consuming CPU instead of relying only on aggregate host or container metrics.
+
+```text
+cat /proc/pressure/cpu
+```
+
+
 
 ---
 
@@ -944,6 +1448,12 @@ The values indicate the percentage of time during which at least one runnable ta
 
 **Container CPU statistics (cgroup v2)**
 
+```text
+cat /sys/fs/cgroup/<path-to-cgroup>/cpu.stat
+```
+
+
+
 Shows CPU usage and bandwidth-control statistics, including throttling information such as **nr\_throttled** and **throttled\_usec**.
 
 Useful for establishing whether a container is exhausting its CPU quota.
@@ -951,6 +1461,12 @@ Useful for establishing whether a container is exhausting its CPU quota.
 ---
 
 **Container CPU pressure (cgroup v2)**
+
+```text
+cat /sys/fs/cgroup/<path-to-cgroup>/cpu.pressure
+```
+
+
 
 Shows CPU pressure for the container's cgroup.
 
@@ -961,6 +1477,26 @@ The paths above are illustrative. On systems using cgroup namespaces or differen
 ---
 
 ### The signals We should correlate
+
+```text
+CPU utilization       -> How busy are the CPUs?
+
+Run queue             -> How much runnable work is waiting?
+
+Load average          -> How many tasks are runnable or in D state?
+
+CPU PSI some          -> How much time are tasks stalled for CPU?
+
+CPU throttling        -> Is a cgroup quota restricting execution?
+
+CPU steal             -> Is the hypervisor withholding CPU time?
+
+Application latency   -> Is the user actually experiencing degradation?
+
+Throughput / queues   -> Is the system making progress or falling behind?
+```
+
+
 
 For Kubernetes, we should correlate these with pod-level metrics and application telemetry.
 

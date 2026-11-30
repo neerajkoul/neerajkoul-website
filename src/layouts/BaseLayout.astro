@@ -1,9 +1,46 @@
 ---
 import '../styles/global.css';
 import { site } from '../data';
-const { title = site.name, description = site.description, canonical } = Astro.props;
+const {
+  title = site.name,
+  description = site.description,
+  canonical,
+  ogType = 'website',
+  image,
+  publishedTime,
+  modifiedTime,
+  articleSection,
+  tags = [],
+  jsonLd,
+} = Astro.props;
 const pageTitle = title === site.name ? `${site.name} - Systems Engineer` : `${title} - ${site.name}`;
 const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toString();
+const socialImage = image ? new URL(image, site.domain).toString() : `${site.domain}/og-default.png`;
+const configuredGoatCounterCode = import.meta.env.PUBLIC_GOATCOUNTER_CODE?.trim();
+const goatCounterCode = configuredGoatCounterCode && /^[a-z0-9_-]+$/i.test(configuredGoatCounterCode) ? configuredGoatCounterCode : undefined;
+const personSchema = {
+  '@type': 'Person',
+  '@id': `${site.domain}/#person`,
+  name: 'Neeraj Koul',
+  url: site.domain,
+  jobTitle: 'Systems Engineer',
+  description: site.description,
+  alumniOf: { '@type': 'CollegeOrUniversity', name: 'National Institute of Technology Tiruchirappalli' },
+  sameAs: [site.linkedin, site.github].filter(Boolean),
+};
+const websiteSchema = {
+  '@type': 'WebSite',
+  '@id': `${site.domain}/#website`,
+  url: site.domain,
+  name: site.name,
+  description: site.description,
+  inLanguage: 'en',
+  publisher: { '@id': `${site.domain}/#person` },
+};
+const schemaGraph = {
+  '@context': 'https://schema.org',
+  '@graph': [personSchema, websiteSchema, ...(jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [])],
+};
 ---
 <!doctype html>
 <html lang="en">
@@ -12,32 +49,40 @@ const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toStr
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f4ef" />
     <meta name="description" content={description} />
+    <meta name="author" content="Neeraj Koul" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="canonical" href={canonicalURL} />
+    <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM site guide" />
+    <link rel="describedby" href="/llms.txt" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:image" content={`${site.domain}/og-default.svg`} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`Neeraj Koul - ${title}`} />
+    <meta property="og:locale" content="en_IN" />
+    {publishedTime && <meta property="article:published_time" content={publishedTime} />}
+    {modifiedTime && <meta property="article:modified_time" content={modifiedTime} />}
+    {articleSection && <meta property="article:section" content={articleSection} />}
+    {tags.map((tag) => <meta property="article:tag" content={tag} />)}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={`${site.domain}/og-default.svg`} />
+    <meta name="twitter:image" content={socialImage} />
+    <meta name="twitter:image:alt" content={`Neeraj Koul - ${title}`} />
     <title>{pageTitle}</title>
-    <script type="application/ld+json" set:html={JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Person',
-      name: 'Neeraj Koul',
-      url: site.domain,
-      jobTitle: 'Systems Engineer',
-      description: site.description,
-      alumniOf: { '@type': 'CollegeOrUniversity', name: 'National Institute of Technology Tiruchirappalli' },
-      sameAs: [site.linkedin, site.github].filter(Boolean),
-    })} />
+    <script type="application/ld+json" set:html={JSON.stringify(schemaGraph)} />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -45,12 +90,12 @@ const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toStr
       <div class="header-inner shell">
         <a class="wordmark" href="/" aria-label="Neeraj Koul home">NK<span class="wordmark-dot">.</span></a>
         <nav aria-label="Main navigation">
-          <a href="/writing/">Writing</a>
-          <a href="/engineering/">Engineering</a>
+          <a href="/writing/">Essays</a>
+          <a href="/posts/">Posts</a>
           <a href="/about/">About</a>
           <a href="/contact/">Contact</a>
         </nav>
-        <a class="header-note" href="/writing/">Independent notes <span>↗</span></a>
+        <a class="header-note" href="/writing/">Essays & posts <span>↗</span></a>
       </div>
     </header>
     <main id="main"><slot /></main>
@@ -61,14 +106,37 @@ const canonicalURL = canonical ?? new URL(Astro.url.pathname, site.domain).toStr
           <p>Independent writing on how systems actually work.</p>
         </div>
         <div class="footer-links">
-          <a href="/writing/">Writing</a>
-          <a href="/engineering/">Engineering</a>
+          <a href="/writing/">Essays</a>
+          <a href="/posts/">Posts</a>
           <a href="/about/">About</a>
           <a href="/contact/">Contact</a>
           <a href="https://github.com/neerajkoul" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
-        <div class="footer-bottom"><span>© {new Date().getFullYear()} Neeraj Koul</span><span>Built for clarity, not noise.</span></div>
+        <div class="footer-bottom">
+          <span>© {new Date().getFullYear()} Neeraj Koul</span>
+          <span>Built for clarity, not noise.</span>
+          {goatCounterCode && <span class="site-visits"><span class="site-visits-label">SITE VISITS</span><span id="site-visit-counter" aria-live="polite" aria-label="Total site visits"></span></span>}
+        </div>
       </div>
     </footer>
+    <script is:inline define:vars={{ goatCounterCode: goatCounterCode ?? '' }}>
+      if (goatCounterCode) {
+        const tracker = document.createElement('script');
+        tracker.async = true;
+        tracker.src = 'https://gc.zgo.at/count.js';
+        tracker.dataset.goatcounter = `https://${goatCounterCode}.goatcounter.com/count`;
+        tracker.addEventListener('load', () => {
+          if (window.goatcounter && typeof window.goatcounter.visit_count === 'function') {
+            window.goatcounter.visit_count({
+              append: '#site-visit-counter',
+              path: 'TOTAL',
+              no_branding: true,
+              style: 'div { border: 0; background: transparent; color: inherit; padding: 0; margin: 0; font: inherit; } #gcvc-for { display: none; } #gcvc-by { display: none; } #gcvc-views { font-weight: 600; }'
+            });
+          }
+        });
+        document.head.appendChild(tracker);
+      }
+    </script>
   </body>
 </html>

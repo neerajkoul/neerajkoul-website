@@ -1,24 +1,20 @@
 ---
 title: 'Broken Interview Processes - Part 1: Smaller Companies Need to Stop Copying
   Big Tech Interview Processes'
-description: 'Broken Interview Processes - Part 1: Smaller Companies Need to Stop
-  Copying Big Tech Interview…'
+description: Why smaller companies should not copy large-tech interview loops without considering their different hiring constraints and risks.
 pubDate: '2026-02-12'
-category: Engineering Organisations
+category: "Engineering Teams & Culture"
 readingTime: 5 min read
 featured: false
 status: published
 tags:
 - engineering-organisations
 cover: /images/writing/broken-interview-processes-part-1-smaller-companies-need-to-stop-copying.svg
-sourceUrl: https://www.linkedin.com/pulse/broken-interview-processes-smaller-companies-need-stop-neeraj-koul-soete
-sourceImages:
-- https://media.licdn.com/mediaD5612AQEeli8NCsEKog
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQEeli8NCsEKog)
 
-# [Broken Interview Processes - Part 1: Smaller Companies Need to Stop Copying Big Tech Interview Processes](https://www.linkedin.com/pulse/broken-interview-processes-smaller-companies-need-stop-neeraj-koul-soete)
+# Broken Interview Processes - Part 1: Smaller Companies Need to Stop Copying Big Tech Interview Processes
 
 Over the last decade or so, many smaller companies have quietly adopted the interview playbooks of large tech firms.
 
@@ -39,9 +35,9 @@ A lot of this comes from ***my personal experience, and that pains.***
 
 ---
 
-[In Part 2, we explain incentives + physics](https://www.linkedin.com/pulse/broken-interview-processes-part-2-contd-engineering-neeraj-koul-ubfic/?trackingId=tgRKQZfKxZzI6Dgfb5i8Kw%3D%3D)
+In Part 2, we explain incentives + physics
 
-[In Part 3, we answer feasibility + propose alternatives](https://www.linkedin.com/pulse/broken-interview-processes-part-3-incentives-production-neeraj-koul-5lf1c/)
+In Part 3, we answer feasibility + propose alternatives
 
 ---
 
@@ -280,4 +276,4 @@ Beyond interviews, the broader processes have also been replicated, precipitatin
 
 ---
 
-Contd. in [Part 2](https://www.linkedin.com/pulse/broken-interview-processes-part-2-contd-engineering-neeraj-koul-ubfic/?trackingId=tgRKQZfKxZzI6Dgfb5i8Kw%3D%3D)
+Contd. in Part 2

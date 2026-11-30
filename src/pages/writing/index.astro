@@ -2,13 +2,30 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ArticleCard from '../../components/ArticleCard.astro';
 import { getCollection } from 'astro:content';
-import { categories } from '../../data';
+import { categories, site } from '../../data';
 const all = (await getCollection('writing', ({ data }) => data.status === 'published')).sort((a,b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+const activeCategories = categories.filter((category) => all.some((entry) => entry.data.category === category.title));
+const archiveSchema = {
+  '@type': 'CollectionPage',
+  '@id': `${site.domain}/writing/#collection`,
+  name: 'Essays by Neeraj Koul',
+  description: 'Long-form essays on systems engineering, distributed systems, operating systems, performance and infrastructure.',
+  url: `${site.domain}/writing/`,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: all.map((entry, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${site.domain}/writing/${entry.id}/`,
+      name: entry.data.title,
+    })),
+  },
+};
 ---
-<BaseLayout title="Writing" description="Independent essays on systems engineering, distributed systems, operating systems, performance and infrastructure.">
-  <section class="page-hero shell"><p class="eyebrow">WRITING / FIELD NOTES & ARGUMENTS</p><h1>Ideas, examined<br /><em>from first principles.</em></h1><p class="page-lede">Long-form notes on systems, performance, infrastructure and the engineering decisions that matter after deployment.</p></section>
+<BaseLayout title="Essays" description="Long-form essays on systems engineering, distributed systems, operating systems, performance and infrastructure." canonical={`${site.domain}/writing/`} jsonLd={archiveSchema}>
+  <section class="page-hero shell"><p class="eyebrow">ESSAYS / LONG-FORM WRITING</p><h1>Ideas, examined<br /><em>from first principles.</em></h1><p class="page-lede">Long-form essays with room for technical depth, diagrams, code and the engineering decisions that matter after deployment.</p></section>
   <section class="section shell archive-section">
-    <div class="filter-row"><button class="filter-chip active" type="button" data-filter="all">All writing</button>{categories.map((category) => <button class="filter-chip" type="button" data-filter={category.title}>{category.title}</button>)}</div>
+    <div class="filter-row"><button class="filter-chip active" type="button" data-filter="all">All essays</button>{activeCategories.map((category) => <button class="filter-chip" type="button" data-filter={category.title}>{category.title}</button>)}</div>
     {all.length ? <div class="article-grid" id="writing-grid">{all.map((entry) => <ArticleCard entry={entry} />)}</div> : <div class="empty-state"><h2>The notebook is being filled.</h2><p>No published essays in this section yet. The editorial structure is in place; the first pieces will appear here.</p><a href="/contact/" class="text-link">Suggest a question →</a></div>}
     <p class="archive-count" id="archive-count">{all.length} {all.length === 1 ? 'essay' : 'essays'} published</p>
   </section>
@@ -27,5 +44,8 @@ const all = (await getCollection('writing', ({ data }) => data.status === 'publi
       });
       if (count) count.textContent = `${visible} ${visible === 1 ? 'essay' : 'essays'}${filter === 'all' ? ' published' : ` in ${filter}`}`;
     }));
+    const requestedCategory = new URLSearchParams(window.location.search).get('category');
+    const initialChip = Array.from(chips).find((chip) => chip.dataset.filter === requestedCategory);
+    if (initialChip) initialChip.click();
   </script>
 </BaseLayout>

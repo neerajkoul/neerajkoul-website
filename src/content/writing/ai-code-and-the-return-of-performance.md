@@ -1,22 +1,19 @@
 ---
 title: AI, Code, and the Return of Performance?
-description: AI, Code, and the Return of…
+description: How AI-generated code could change the trade-off between developer productivity, language abstraction and runtime performance.
 pubDate: '2026-02-12'
-category: AI Infrastructure
+category: "AI Systems & Infrastructure"
 readingTime: 1 min read
 featured: false
 status: published
 tags:
 - ai-infrastructure
 cover: /images/writing/ai-code-and-the-return-of-performance.svg
-sourceUrl: https://www.linkedin.com/pulse/ai-code-return-performance-neeraj-koul-0n1he
-sourceImages:
-- https://media.licdn.com/mediaD5612AQFnY0ryzEdToA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQFnY0ryzEdToA)
 
-# [AI, Code, and the Return of Performance?](https://www.linkedin.com/pulse/ai-code-return-performance-neeraj-koul-0n1he)
+# AI, Code, and the Return of Performance?
 
 Programming languages evolved largely to optimize for human productivity. From assembly to C, from C to Java and Python, each layer traded machine efficiency for human ease: readability, maintainability, safety, team scalability.
 
@@ -25,7 +22,7 @@ Programming languages evolved largely to optimize for human productivity. From a
 If AI agents can:
 
 - Generate thousands of lines instantly,
-- Refactor large codebases safely,
+- Assist with refactoring large codebases (with review, tests and verification),
 - Understand memory models and lifetimes,
 - Handle boilerplate and even micro-optimizations,
 
@@ -58,4 +55,4 @@ So perhaps the more interesting question isn’t whether assembly or C becomes t
 
 And are we on the cusp of reclaiming hardware efficiency, without reclaiming hardware-level cognitive burden?
 
-That tension may, rather should, define the next evolution of software engineering.
+That tension may, and perhaps should, define the next evolution of software engineering.

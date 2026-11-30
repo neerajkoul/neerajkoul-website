@@ -1,24 +1,18 @@
 ---
 title: Database Is Just A Write Choice - But The Database Industry Has A Choice Addiction
-description: Database Is Just A Write Choice - But The Database Industry Has A Choice…
+description: An OLTP-focused comparison of page-oriented B-tree writes and append-and-reconcile LSM writes, and the operational costs of database sprawl.
 pubDate: '2026-02-20'
-category: The Economics of Software
+category: "Data & Storage Systems"
 readingTime: 5 min read
 featured: false
 status: published
 tags:
 - the-economics-of-software
 cover: /images/writing/database-is-just-a-write-choice-but-the-database-industry-has-a-choice-a.svg
-sourceUrl: https://www.linkedin.com/pulse/database-just-write-choice-industry-has-addiction-neeraj-koul-g6vhc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQGgN9XXhdsKhA
-- https://media.licdn.com/dms/image/v2/D5612AQEoF5n_08iqdQ/article-inline_image-shrink_1500_2232/B56Zx63lBiJUAU-/0/1771587916770?e=1797465600&v=beta&t=YcV8kje35HHoCwpr0LM9JtTyrHNRGfMLHnYeA9g8WRw
-- https://media.licdn.com/dms/image/v2/D5612AQFg-Onj_s5-nw/article-inline_image-shrink_1000_1488/B56Zx63tb8JQAQ-/0/1771587951139?e=1797465600&v=beta&t=Z9ZFuY4x-Rkz-PnASKEDqfqrCvwEDXkRM0-dMdS0l2k
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQGgN9XXhdsKhA)
-
-# [Database Is Just A Write Choice - But The Database Industry Has A Choice Addiction](https://www.linkedin.com/pulse/database-just-write-choice-industry-has-addiction-neeraj-koul-g6vhc)
+# Database Is Just A Write Choice - But The Database Industry Has A Choice Addiction
 
 Let me scope this clearly.
 
@@ -62,7 +56,7 @@ We are mistaking surface abstraction for architectural diversity.
 
 ### They Are Just Two Write Philosophies Fighting Physics
 
-If you strip away SQL dialects, marketing PDFs, and distributed buzzwords, almost every OLTP database in practical production use today reduces to one of two storage philosophies:
+If you strip away SQL dialects, marketing PDFs, and distributed buzzwords, many OLTP engines can be usefully compared through two broad write-path tendencies:
 
 1. **Mutate in place**
 2. **Append and reconcile later**
@@ -89,8 +83,6 @@ Representative systems:
 - MySQL
 - Oracle Database
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEoF5n_08iqdQ/article-inline_image-shrink_1500_2232/B56Zx63lBiJUAU-/0/1771587916770?e=1797465600&v=beta&t=YcV8kje35HHoCwpr0LM9JtTyrHNRGfMLHnYeA9g8WRw)
-
 ### What This Means Physically
 
 - Data organized in fixed-size pages
@@ -102,7 +94,9 @@ Representative systems:
 
 **Reads are predictable and range-friendly.**
 
-**But every update becomes a page rewrite.**
+![Diagram accompanying Model 1 - Mutate In Place (B-Tree World)](/images/articles/database-is-just-a-write-choice-but-the-database-industry-has-a-choice-a/image-003.webp)
+
+In page-oriented engines, an update may dirty and later flush one or more database pages; MVCC, WAL, checkpoints and vacuum/reclamation add engine-specific write paths.
 
 On SSD:
 
@@ -129,9 +123,7 @@ Representative systems:
 
 - RocksDB
 - Cassandra
-- TiDB
-
-![](https://media.licdn.com/dms/image/v2/D5612AQFg-Onj_s5-nw/article-inline_image-shrink_1000_1488/B56Zx63tb8JQAQ-/0/1771587951139?e=1797465600&v=beta&t=Z9ZFuY4x-Rkz-PnASKEDqfqrCvwEDXkRM0-dMdS0l2k)
+- TiDB/TiKV (with RocksDB-based storage in common deployments)
 
 ### What This Means Physically
 
@@ -142,7 +134,9 @@ Representative systems:
 
 No in-place update.
 
-Sequential writes align beautifully with SSD behavior.
+![Diagram accompanying Model 2 - Append And Reconcile (LSM World)](/images/articles/database-is-just-a-write-choice-but-the-database-industry-has-a-choice-a/image-004.webp)
+
+Sequential writes can align well with flash's erase/program asymmetry, but LSM compaction, read amplification, space amplification and device garbage collection remain workload-dependent costs.
 
 But compaction rewrites data repeatedly.
 
@@ -299,7 +293,7 @@ Cost shifts to:
 - Disk capacity
 - Sustained throughput
 
-If IOPS pricing hurts more, LSM aligns better.
+An LSM engine may be attractive when sequential throughput is cheaper than random IOPS for the target workload, but compare compaction bandwidth, read latency, storage capacity and operational overhead as well.
 
 If storage cost and read latency dominate, B-Tree may be leaner.
 
@@ -313,7 +307,7 @@ It is billing math.
 
 Once you internalize this, something becomes obvious.
 
-Most OLTP systems do not need five transactional databases.
+Many products can simplify their OLTP estate by avoiding multiple engines with overlapping transactional roles. The right count depends on workload boundaries, isolation, operational capability and product requirements.
 
 A lean setup often suffices:
 
@@ -322,7 +316,7 @@ A lean setup often suffices:
 - One inverted index for search
 - One cache
 
-That covers the overwhelming majority of transactional needs.
+That is a deliberately lean starting point for many workloads, not a universal OLTP architecture. A real system may need separate engines for isolation, search, analytics, global distribution or specialised access patterns.
 
 Adding more systems with identical write physics multiplies:
 

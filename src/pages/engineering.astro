@@ -1,12 +1,24 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import SectionHeading from '../components/SectionHeading.astro';
-import { projects } from '../data';
 ---
-<BaseLayout title="Engineering" description="Selected engineering problems and case studies from Neeraj Koul's work across travel systems, virtualisation and infrastructure.">
-  <section class="page-hero shell"><p class="eyebrow">ENGINEERING / SELECTED WORK</p><h1>Systems are the<br /><em>proof of the thinking.</em></h1><p class="page-lede">A curated record of engineering problems, architectures and lessons from building and operating software systems.</p></section>
-  <section class="section shell"><SectionHeading eyebrow="CASE STUDIES" title="Problems, constraints, trade-offs." description="These are case-study outlines, not claims of complete project documentation. Detailed write-ups will be added after reviewing what can be shared publicly." />
-    <div class="case-grid">{projects.map((project, index) => <article class="case-card"><p class="eyebrow">CASE {String(index + 1).padStart(2, '0')} / {project.context}</p><h2>{project.title}</h2><p>{project.summary}</p><div class="tag-list">{project.themes.map((tag) => <span>{tag}</span>)}</div><p class="case-status">{project.status}</p></article>)}</div>
+<BaseLayout title="Engineering" description="Engineering notes and case studies from Neeraj Koul's work across systems, infrastructure and performance.">
+  <section class="page-hero shell">
+    <p class="eyebrow">ENGINEERING / SELECTED WORK</p>
+    <h1>Systems are the<br /><em>proof of the thinking.</em></h1>
+    <p class="page-lede">A place for engineering problems, architectures, constraints and lessons from building and operating software systems.</p>
   </section>
-  <section class="manifesto-band"><div class="shell manifesto-inner"><p class="eyebrow">WHAT BELONGS HERE</p><p class="manifesto">The problem. The constraints.<br />The architecture. The trade-offs.<br /><em>And what production taught us.</em></p></div></section>
+  <section class="section shell">
+    <SectionHeading
+      eyebrow="CASE STUDIES"
+      title="Problems, constraints, trade-offs."
+      description="Detailed case studies are being assembled from material that can be shared publicly. No project summaries are published here yet."
+    />
+  </section>
+  <section class="manifesto-band">
+    <div class="shell manifesto-inner">
+      <p class="eyebrow">WHAT BELONGS HERE</p>
+      <p class="manifesto">The problem. The constraints.<br />The architecture. The trade-offs.<br /><em>And what production taught us.</em></p>
+    </div>
+  </section>
 </BaseLayout>

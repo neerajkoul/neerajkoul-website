@@ -1,8 +1,8 @@
 ---
 title: 'The Engineering Trap: When Solutions Create Problems'
-description: 'The Engineering Trap: When Solutions Create…'
+description: 'On solving problems you do not have, and the five questions that stop you.'
 pubDate: '2026-10-14'
-category: Engineering Judgement
+category: "Engineering Judgement"
 readingTime: 16 min read
 featured: false
 status: published
@@ -10,16 +10,8 @@ tags:
 - engineering-judgement
 cover: /images/writing/the-engineering-trap-when-solutions-create-problems.svg
 sourceUrl: https://www.linkedin.com/pulse/component-you-chose-add-neeraj-koul-iazmc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHyjcikpR7Rjg
-- https://media.licdn.com/dms/image/v2/D5612AQE6O6iDMjGHAQ/article-inline_image-shrink_1500_2232/B56aE4ilcuGcAQ-/0/1791949953289?e=1797465600&v=beta&t=ORoPmB0uiQ0HD3d0Vnzc-g3LSibrg5koSLYUtwOYZi8
-- https://media.licdn.com/dms/image/v2/D5612AQEV1NVpvlXOEQ/article-inline_image-shrink_1500_2232/B56aE4ilrFKgAQ-/0/1791949954024?e=1797465600&v=beta&t=v0Yw5bMNrCmDgXo6OtXvm-tjrf9r5yNd8bTkphwlpFo
-- https://media.licdn.com/dms/image/v2/D5612AQHpUjp1jvwAtQ/article-inline_image-shrink_1500_2232/B56aE4ilZ5KEAU-/0/1791949952972?e=1797465600&v=beta&t=62lFd76wGJU-waudS8UM3NqMtqxPNFuv9Dp2HnbvuDg
-- https://media.licdn.com/dms/image/v2/D5612AQE5v-ydDq7jLg/article-inline_image-shrink_1500_2232/B56aE4ilhXKYAQ-/0/1791949953524?e=1797465600&v=beta&t=czSgIBezt6UcDXT-TWjkRiiZfWMsoRyxu1CePQ2kwa4
-- https://media.licdn.com/dms/image/v2/D5612AQHelKj0oZJubw/article-inline_image-shrink_1500_2232/B56aE4imGcIsAU-/0/1791949955939?e=1797465600&v=beta&t=JZH3NQxjFGDwS6V7Q0D4dVmhRY8rxt_zmVeqbRVgHnM
+sourceImages: []
 ---
-
-![](https://media.licdn.com/mediaD5612AQHyjcikpR7Rjg)
 
 # [The Engineering Trap: When Solutions Create Problems](https://www.linkedin.com/pulse/component-you-chose-add-neeraj-koul-iazmc)
 
@@ -78,7 +70,7 @@ Here is where the team ended up eighteen months later.
 - Competent engineers made them, and each sounded reasonable in the meeting.
 - That's precisely why this pattern is worth examining: complexity usually arrives one defensible decision at a time.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQE6O6iDMjGHAQ/article-inline_image-shrink_1500_2232/B56aE4ilcuGcAQ-/0/1791949953289?e=1797465600&v=beta&t=ORoPmB0uiQ0HD3d0Vnzc-g3LSibrg5koSLYUtwOYZi8)
+![Diagram accompanying Eighteen months later](/images/articles/the-engineering-trap-when-solutions-create-problems/image-003.webp)
 
 Let me walk through it in three chains, because the steps cluster.
 
@@ -110,7 +102,7 @@ I've coloured [6] and [7] differently in the diagram, and I'll come back to why.
 
 **[8]** Here is the subtle one. The order API does two things: it saves the order to MongoDB, and then it publishes an event to Kafka. Those are two different systems. There is no transaction that spans both.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEV1NVpvlXOEQ/article-inline_image-shrink_1500_2232/B56aE4ilrFKgAQ-/0/1791949954024?e=1797465600&v=beta&t=v0Yw5bMNrCmDgXo6OtXvm-tjrf9r5yNd8bTkphwlpFo)
+![Diagram accompanying The messaging chain: [4] → [9]](/images/articles/the-engineering-trap-when-solutions-create-problems/image-004.webp)
 
 If the process dies between the two writes, the order exists and the event doesn't. The customer never gets their invoice. Swap the order of the writes and the bug flips: an email goes out for an order that was never saved.
 
@@ -130,7 +122,7 @@ That is the core of the simple design. The irony is that the reliable fix for th
 
 Look at the chart. The green band - work on the original requirement [0] - stays the same. Everything above it is work introduced by our own choices.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHpUjp1jvwAtQ/article-inline_image-shrink_1500_2232/B56aE4ilZ5KEAU-/0/1791949952972?e=1797465600&v=beta&t=62lFd76wGJU-waudS8UM3NqMtqxPNFuv9Dp2HnbvuDg)
+![Diagram accompanying The platform chain: [12] → [13]](/images/articles/the-engineering-trap-when-solutions-create-problems/image-005.webp)
 
 This chart is an illustration of the shape, not measured data. But if you have lived through a system like this, you will recognise the shape
 
@@ -150,17 +142,48 @@ To be clear, the problems from [2] through [13] are real once we've created them
 
 Let's go back to [0] and solve it with one relational database and one well-written application. I'll number these [S1] to [S6] so we can compare them against the original.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQE5v-ydDq7jLg/article-inline_image-shrink_1500_2232/B56aE4ilhXKYAQ-/0/1791949953524?e=1797465600&v=beta&t=czSgIBezt6UcDXT-TWjkRiiZfWMsoRyxu1CePQ2kwa4)
+![Diagram accompanying The same requirement, rebuilt the boring way](/images/articles/the-engineering-trap-when-solutions-create-problems/image-006.webp)
 
 **[S1] One Postgres database with** customers and orders tables. Revenue by region is a query:
+
+```sql
+SELECT c.region, date_trunc('month', o.created_at) AS month,
+  SUM(o.total) FROM orders o
+JOIN customers c ON c.id = o.customer_id
+GROUP BY 1, 2;
+```
+
+
+
 
 Region lives in exactly one row. When a customer moves, you update that row. There is nothing to drift, so there is no sync job. [2] and [3] never happen.
 
 **[S2] When an order is placed, insert the order and an email job in one transaction.**
 
+```sql
+BEGIN;
+INSERT INTO orders (id, customer_id, total) VALUES (...);
+INSERT INTO email_jobs (order_id, status) VALUES (..., 'pending');
+COMMIT;
+```
+
+
+
+
 Either both rows exist or neither does. There is no window where the order is saved and the job is lost. [8] cannot happen, because there is no second system to write to.
 
 **[S3] A worker process picks up pending jobs.**
+
+```sql
+SELECT id, order_id FROM email_jobs
+WHERE status = 'pending'
+ORDER BY id
+LIMIT 10
+FOR UPDATE SKIP LOCKED;
+```
+
+
+
 
 FOR UPDATE locks the rows it selects. SKIP LOCKED (available in Postgres since 9.5) tells other workers to skip rows that are already locked rather than wait for them. So you can run one worker, or three, and no two will grab the same job. The worker sends the email, marks the job sent, and commits.
 
@@ -257,7 +280,7 @@ There are two different skills here, and we often confuse them.
 
 Here is the checklist I now try to run before introducing anything new. Let's run it against the most consequential decision in the example, Kafka at [4].
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHelKj0oZJubw/article-inline_image-shrink_1500_2232/B56aE4imGcIsAU-/0/1791949955939?e=1797465600&v=beta&t=JZH3NQxjFGDwS6V7Q0D4dVmhRY8rxt_zmVeqbRVgHnM)
+![Diagram accompanying Five questions before adding a component](/images/articles/the-engineering-trap-when-solutions-create-problems/image-010.webp)
 
 **Q1. Does the problem exist?** The stated problem at [4] was "coupling". What concrete harm was the coupling causing? Same team, same deploy, one producer, one consumer. There was no harm yet. The problem was hypothetical.
 

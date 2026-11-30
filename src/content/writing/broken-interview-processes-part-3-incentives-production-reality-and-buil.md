@@ -1,24 +1,20 @@
 ---
 title: 'Broken Interview Processes - Part 3: Incentives, Production Reality, and Building
   a Parallel Hiring Norm'
-description: 'Broken Interview Processes - Part 3: Incentives, Production Reality,
-  and Building a Parallel Hiring…'
+description: Why startup interviews should reward production reasoning, systems depth and the ability to work within real constraints.
 pubDate: '2026-02-16'
-category: Engineering Organisations
+category: "Engineering Teams & Culture"
 readingTime: 7 min read
 featured: false
 status: published
 tags:
 - engineering-organisations
 cover: /images/writing/broken-interview-processes-part-3-incentives-production-reality-and-buil.svg
-sourceUrl: https://www.linkedin.com/pulse/broken-interview-processes-part-3-incentives-production-neeraj-koul-5lf1c
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHmKBF-C_KBUA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHmKBF-C_KBUA)
 
-# [Broken Interview Processes - Part 3: Incentives, Production Reality, and Building a Parallel Hiring Norm](https://www.linkedin.com/pulse/broken-interview-processes-part-3-incentives-production-neeraj-koul-5lf1c)
+# Broken Interview Processes - Part 3: Incentives, Production Reality, and Building a Parallel Hiring Norm
 
 A fair counter like this came up:
 
@@ -36,15 +32,15 @@ And to explain why this matters, we need to start from first principles.
 
 ---
 
-[In Part 1, we set the context](https://www.linkedin.com/pulse/broken-interview-processes-smaller-companies-need-stop-neeraj-koul-soete/)
+In Part 1, we set the context
 
-[In Part 2, we explained incentives + physics](https://www.linkedin.com/pulse/broken-interview-processes-part-2-contd-engineering-neeraj-koul-ubfic/)
+In Part 2, we explained incentives + physics
 
 ---
 
 ### The Uncomfortable Premise
 
-The web is largely an I/O problem, not a CPU problem. *Can find elaboration* [*here.*](https://www.linkedin.com/pulse/web-mostly-io-problem-thats-why-os-networking-matter-neeraj-koul-not7c/?trackingId=1qd%2F0CzXSWGA9MhSSkpgnw%3D%3D)
+The web is largely an I/O problem, not a CPU problem. *Can find elaboration* *here.*
 
 Most systems today do not fail because we could not invent a better sorting algorithm. They fail because we did not understand:
 
@@ -80,7 +76,7 @@ Entry-level and mid-level engineers - whether in startups or big tech - mostly w
 - Handle retries
 - Manage concurrency
 
-> Yes, occasionally someone writes a clever algorithm. But 90 percent of day-to-day engineering work is manipulating I/O boundaries.
+> Yes, occasionally someone writes a clever algorithm. But Much of day-to-day product engineering involves manipulating I/O boundaries. The '90 percent' figure is a rhetorical estimate, not a measured industry statistic.
 
 The critical decisions are not:
 
@@ -256,7 +252,7 @@ To do so, they must:
 
 You cannot scale horizontally. You cannot brute-force hardware. You must reason from constraints.
 
-> In one exercise, engineers experience years of systems learning. This is closer to what real systems demand.
+> The claim here is about the author's experience of the exercise: it compresses exposure to several systems trade-offs into a constrained task. It is not a literal substitute for years of production experience. This is closer to what real systems demand.
 
 ---
 

@@ -1,25 +1,20 @@
 ---
 title: The Web Is (Mostly) an I/O Problem - And That's Why OS & Networking Matter
   More Than You Think
-description: The Web Is (Mostly) an I/O Problem - And That's Why OS & Networking Matter
-  More Than You…
+description: Why web systems spend much of their time moving and waiting on data, and how OS, storage, memory and networking shape performance.
 pubDate: '2026-02-16'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 9 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/the-web-is-mostly-an-i-o-problem-and-thats-why-os-and-networking-matter.svg
-sourceUrl: https://www.linkedin.com/pulse/web-mostly-io-problem-thats-why-os-networking-matter-neeraj-koul-not7c
-sourceImages:
-- https://media.licdn.com/mediaD5612AQGvi2RXLo2ONA
-- https://media.licdn.com/dms/image/v2/D5612AQFL_4e4OvKNvw/article-inline_image-shrink_1500_2232/B56ZxmTULcKIAU-/0/1771242866399?e=1797465600&v=beta&t=dUwpv2uTDtS2nPmLTK3XWEJoaVZjaIn5Ew4LrGUJGHc
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQGvi2RXLo2ONA)
 
-# [The Web Is (Mostly) an I/O Problem - And That's Why OS & Networking Matter More Than You Think](https://www.linkedin.com/pulse/web-mostly-io-problem-thats-why-os-networking-matter-neeraj-koul-not7c)
+# The Web Is (Mostly) an I/O Problem - And That's Why OS & Networking Matter More Than You Think
 
 We like to think we build computational systems, but:
 
@@ -98,6 +93,12 @@ Let us remove abstraction for a moment.
 
 Take a “simple” request:
 
+```text
+Client → Load Balancer → App → Cache → DB → Message Bus → Downstream Service → Response
+```
+
+
+
 We describe this in architecture diagrams with clean arrows. Now let us translate that into physics.
 
 Client to LB:
@@ -165,7 +166,37 @@ Web systems are coordination engines across slow boundaries.
 
 Let us ground this discussion in orders of magnitude.
 
-Notice the jump from nanoseconds to microseconds to milliseconds. Every boundary crossing multiplies latency by factors of 100 or 1,000.
+```text
+| ---------------- | -------------- |
+| Layer            | Approx Latency |
+| ---------------- | -------------- |
+| L1 Cache         | ~1 ns          |
+| L2 Cache         | ~4 ns          |
+| L3 Cache         | ~10 ns         |
+| RAM              | ~100 ns        |
+| NVMe SSD         | ~100 µs        |
+| Intra-DC Network | ~300–800 µs    |
+| Cross-AZ         | ~1–3 ms        |
+| Cross-Region     | ~30–100 ms     |
+| ---------------- | -------------- |
+```
+
+
+
+| Layer | Illustrative latency |
+|---|---:|
+| L1 cache | ~1 ns |
+| L2 cache | a few ns |
+| L3 cache | ~10-20 ns |
+| DRAM | tens to ~100 ns |
+| NVMe SSD | tens to hundreds of µs |
+| Intra-datacenter network | tens to hundreds of µs, depending on path |
+| Cross-AZ | often around 1-3 ms, region/provider dependent |
+| Cross-region | tens of ms, geography dependent |
+
+These are broad orders of magnitude, not service-level guarantees. Actual values depend on CPU generation, memory topology, storage device, queue depth, network path and measurement boundary.
+
+Notice the jump from nanoseconds to microseconds to milliseconds. Crossing from CPU caches to DRAM, storage or a network can add orders of magnitude of latency, but the actual ratio depends on hardware, access pattern, queueing and whether the data is already cached.
 
 > CPU is fast. Memory is slower. Disk is much slower. Network is slower still.
 
@@ -207,7 +238,7 @@ We often think if it is “in memory”, it is free, but it is not. Memory acces
 - NUMA nodes
 - Memory controllers
 
-***A cache miss costs ~100ns. Millions of cache misses accumulate into milliseconds.***
+***A DRAM access can be on the order of tens to a little over a hundred nanoseconds on many systems; NUMA locality, queueing and access pattern change the cost substantially. Millions of cache misses accumulate into milliseconds.***
 
 - Deep object graphs.
 - Pointer chasing.
@@ -240,7 +271,7 @@ You can have:
 
 **Because threads are waiting. Blocked on disk. Blocked on network. Queued behind locks. Sleeping for interrupts.**
 
-Load average includes runnable and uninterruptible tasks. That is often I/O wait.
+Linux load average counts runnable tasks and tasks in uninterruptible sleep (often, but not exclusively, waiting on I/O). It is not the same as the CPU iowait percentage.
 
 ***We gloss over this story. That is silly. And I say that humbly because I have seen teams do it.***
 
@@ -315,7 +346,8 @@ led to cascading timeouts across services.
 
 Attaching a diagram that i got from ( <https://blog.cloudflare.com/a-question-of-timing/> ), which summarises typical interaction on the web that the clients do
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFL_4e4OvKNvw/article-inline_image-shrink_1500_2232/B56ZxmTULcKIAU-/0/1771242866399?e=1797465600&v=beta&t=dUwpv2uTDtS2nPmLTK3XWEJoaVZjaIn5Ew4LrGUJGHc)
+![Diagram accompanying 4. Networking - The Distributed Tax](/images/articles/the-web-is-mostly-an-i-o-problem-and-thats-why-os-and-networking-matter/image-006.webp)
+
 
 ---
 
@@ -366,13 +398,13 @@ Optimizing:
 - Larger but fewer writes
 - Locality of reference
 
-> These changes often produce 10x impact, not 5 percent, meaning orders of magnitude.
+> These changes can sometimes produce large gains, but the impact must be measured against the actual bottleneck. A 10x improvement is a possible case, not a general expectation.
 
 ---
 
 ## 7. A Hard Truth About Web Performance
 
-Adding CPU cores rarely fixes latency, because:
+Adding CPU cores will not fix latency when the dominant bottleneck is I/O, queueing or a serialized dependency. It can help when CPU capacity is genuinely limiting:
 
 - CPU was not the first bottleneck
 - Threads are blocked

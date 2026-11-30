@@ -1,10 +1,50 @@
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
+import rehypeProgressiveImages from './src/rehype-progressive-images.mjs';
 
 export default defineConfig({
   site: 'https://neerajkoul.com',
-  integrations: [mdx(), sitemap()],
+  integrations: [mdx(), sitemap({ filter: (page) => !page.endsWith('/llms.txt') && !page.endsWith('/llms-full.txt') && !page.endsWith('/robots.txt') })],
   output: 'static',
+  markdown: { rehypePlugins: [rehypeProgressiveImages] },
+  redirects: {
+  "/notes/": "/posts/",
+  "/notes/what-if-we-stopped-advertising-our-technology/": "/posts/what-if-we-stopped-advertising-our-technology/",
+  "/notes/dont-chase-what-hasnt-been-built/": "/posts/dont-chase-what-hasnt-been-built/",
+  "/notes/the-best-engineers-are-often-the-most-humble/": "/posts/the-best-engineers-are-often-the-most-humble/",
+  "/notes/caching-the-most-expensive-way-to-hide-bad-engineering/": "/posts/caching-the-most-expensive-way-to-hide-bad-engineering/",
+  "/notes/a-tool-is-not-a-substitute-for-understanding/": "/posts/a-tool-is-not-a-substitute-for-understanding/",
+  "/notes/culture-flows-from-the-top/": "/posts/culture-flows-from-the-top/",
+  "/notes/the-rise-of-engineering-yes-men/": "/posts/the-rise-of-engineering-yes-men/",
+  "/notes/simple-is-hard-hard-is-simple/": "/posts/simple-is-hard-hard-is-simple/",
+  "/notes/kubernetes-enterprise-java-now-with-a-bigger-infrastructure-bill/": "/posts/kubernetes-enterprise-java-now-with-a-bigger-infrastructure-bill/",
+  "/notes/kubernetes-is-making-us-pay-for-complexity-we-might-not-have-needed/": "/posts/kubernetes-is-making-us-pay-for-complexity-we-might-not-have-needed/",
+  "/notes/your-codebase-is-not-mount-olympus-and-service-discovery-is-not-a-mythology-quiz/": "/posts/your-codebase-is-not-mount-olympus-and-service-discovery-is-not-a-mythology-quiz/",
+  "/notes/senior-engineers-are-just-experienced-at-navigating-dysfunction/": "/posts/senior-engineers-are-just-experienced-at-navigating-dysfunction/",
+  "/notes/microservices-werent-enough-we-created-nano-services/": "/posts/microservices-werent-enough-we-created-nano-services/",
+  "/notes/microservices-were-an-excuse-to-avoid-understanding-monoliths/": "/posts/microservices-were-an-excuse-to-avoid-understanding-monoliths/",
+  "/notes/ai-might-expose-how-much-corporate-work-was-just-theatre/": "/posts/ai-might-expose-how-much-corporate-work-was-just-theatre/",
+  "/notes/ai-is-making-mediocrity-economically-viable/": "/posts/ai-is-making-mediocrity-economically-viable/",
+  "/notes/before-declaring-ai-stupid-understand-how-it-works/": "/posts/before-declaring-ai-stupid-understand-how-it-works/",
+  "/notes/where-will-the-next-generation-of-software-engineers-come-from/": "/posts/where-will-the-next-generation-of-software-engineers-come-from/",
+  "/notes/ai-didnt-kill-programming-it-exposed-how-little-engineering-we-were-doing/": "/posts/ai-didnt-kill-programming-it-exposed-how-little-engineering-we-were-doing/",
+  "/notes/we-have-confused-engineering-judgment-and-built-feature-factories/": "/posts/we-have-confused-engineering-judgment-and-built-feature-factories/",
+  "/notes/india-can-build-almost-anything-so-why-are-we-still-waiting-for-a-ticket/": "/posts/india-can-build-almost-anything-so-why-are-we-still-waiting-for-a-ticket/",
+  "/notes/we-promote-brilliant-engineers-then-we-make-them-stop-engineering/": "/posts/we-promote-brilliant-engineers-then-we-make-them-stop-engineering/",
+  "/notes/observability-is-becoming-a-substitute-for-understanding-systems/": "/posts/observability-is-becoming-a-substitute-for-understanding-systems/",
+  "/notes/high-availability-is-often-an-excuse-for-bad-engineering/": "/posts/high-availability-is-often-an-excuse-for-bad-engineering/",
+  "/notes/one-of-the-most-expensive-mistakes-in-software-engineering-is-solving-a-problem-you-didnt-have/": "/posts/one-of-the-most-expensive-mistakes-in-software-engineering-is-solving-a-problem-you-didnt-have/",
+  "/notes/generality-vs-optimality-the-cost-of-doing-unnecessary-work/": "/posts/generality-vs-optimality-the-cost-of-doing-unnecessary-work/",
+  "/notes/necessity-is-the-mother-of-invention/": "/posts/necessity-is-the-mother-of-invention/",
+  "/notes/code-review-in-the-age-of-ai-from-lines-to-intent/": "/posts/code-review-in-the-age-of-ai-from-lines-to-intent/",
+  "/notes/production-is-not-your-testing-environment/": "/posts/production-is-not-your-testing-environment/",
+  "/notes/testing-in-the-age-of-ai-balancing-velocity-and-confidence/": "/posts/testing-in-the-age-of-ai-balancing-velocity-and-confidence/",
+  "/notes/unconventional-view-on-hiring-in-the-age-of-llms/": "/posts/unconventional-view-on-hiring-in-the-age-of-llms/",
+  "/notes/hiring-has-become-unnecessarily-expensive/": "/posts/hiring-has-become-unnecessarily-expensive/",
+  "/notes/understanding-operating-systems-and-networking-for-better-software-engineering/": "/posts/understanding-operating-systems-and-networking-for-better-software-engineering/",
+  "/notes/optimizing-the-wrong-thing-in-software-engineering/": "/posts/optimizing-the-wrong-thing-in-software-engineering/",
+  "/notes/sla-driven-development-and-cost-per-million-requests/": "/posts/sla-driven-development-and-cost-per-million-requests/"
+},
   build: { format: 'directory' },
 });

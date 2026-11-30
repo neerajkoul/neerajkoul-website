@@ -1,0 +1,82 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { notes as posts } from '../../notes';
+import { categories, site } from '../../data';
+
+const categoryCounts = categories
+  .map((category) => ({ ...category, count: posts.filter((post) => post.category === category.title).length }))
+  .filter((category) => category.count > 0);
+const archiveSchema = {
+  '@type': 'CollectionPage',
+  '@id': `${site.domain}/posts/#collection`,
+  name: 'Short-form posts by Neeraj Koul',
+  description: 'Short-form writing on engineering judgement, systems, AI, performance and the people who build software.',
+  url: `${site.domain}/posts/`,
+  mainEntity: {
+    '@type': 'ItemList',
+    itemListElement: posts.map((post, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      url: `${site.domain}/posts/${post.slug}/`,
+      name: post.title,
+    })),
+  },
+};
+---
+<BaseLayout title="Posts" description="Short-form writing on engineering judgement, systems, AI, performance and the people who build software." canonical={`${site.domain}/posts/`} jsonLd={archiveSchema}>
+  <section class="page-hero shell">
+    <p class="eyebrow">POSTS / SHORT-FORM WRITING</p>
+    <h1>Ideas in their<br /><em>working form.</em></h1>
+    <p class="page-lede">Short arguments, observations and questions. Less room than an essay, but no less conviction. Browse by subject or read them in sequence.</p>
+  </section>
+  <section class="section shell archive-section">
+    <div class="post-category-grid">
+      {categoryCounts.map((category) => (
+        <button class="post-category-card" type="button" data-filter={category.title}>
+          <span class="post-category-count">{String(category.count).padStart(2, '0')} POSTS</span>
+          <strong>{category.title}</strong>
+          <span>{category.description}</span>
+        </button>
+      ))}
+    </div>
+    <div class="filter-row post-filter-row">
+      <button class="filter-chip active" type="button" data-filter="all">All posts ({posts.length})</button>
+      {categoryCounts.map((category) => <button class="filter-chip" type="button" data-filter={category.title}>{category.title} ({category.count})</button>)}
+    </div>
+    <div class="notes-list" id="posts-list">
+      {posts.map((post, index) => (
+        <a class="note-card" data-category={post.category} href={`/posts/${post.slug}/`}>
+          <span class="note-number">{String(index + 1).padStart(2, '0')}</span>
+          <span class="note-category">{post.category}</span>
+          <span class="note-title">{post.title}</span>
+          <span class="note-open">Read post →</span>
+        </a>
+      ))}
+    </div>
+    <p class="archive-count" id="posts-count">{posts.length} posts</p>
+  </section>
+  <script>
+    const chips = document.querySelectorAll<HTMLButtonElement>('.post-filter-row [data-filter]');
+    const categoryCards = document.querySelectorAll<HTMLButtonElement>('.post-category-card');
+    const cards = document.querySelectorAll<HTMLElement>('#posts-list .note-card');
+    const count = document.querySelector<HTMLElement>('#posts-count');
+    const applyFilter = (filter: string) => {
+      let visible = 0;
+      chips.forEach((item) => item.classList.toggle('active', item.dataset.filter === filter));
+      cards.forEach((card) => {
+        const show = filter === 'all' || card.dataset.category === filter;
+        card.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (count) count.textContent = `${visible} ${visible === 1 ? 'post' : 'posts'}${filter === 'all' ? '' : ` in ${filter}`}`;
+    };
+    chips.forEach((chip) => chip.addEventListener('click', () => applyFilter(chip.dataset.filter ?? 'all')));
+    categoryCards.forEach((card) => card.addEventListener('click', () => {
+      const filter = card.dataset.filter ?? 'all';
+      applyFilter(filter);
+      document.querySelector('.post-filter-row')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    const requestedCategory = new URLSearchParams(window.location.search).get('category');
+    if (requestedCategory && categoryCounts.some((category) => category.title === requestedCategory)) applyFilter(requestedCategory);
+  </script>
+</BaseLayout>

@@ -1,22 +1,19 @@
 ---
 title: AI Is Not Making Big Companies Efficient - It Is Exposing Why They Never Were
-description: AI Is Not Making Big Companies Efficient - It Is Exposing Why They Never…
+description: Why AI exposes organizational bottlenecks that coding acceleration alone cannot remove.
 pubDate: '2026-03-03'
-category: AI Infrastructure
+category: "Engineering Teams & Culture"
 readingTime: 6 min read
 featured: false
 status: published
 tags:
 - ai-infrastructure
 cover: /images/writing/ai-is-not-making-big-companies-efficient-it-is-exposing-why-they-never-w.svg
-sourceUrl: https://www.linkedin.com/pulse/ai-making-big-companies-efficient-exposing-why-never-neeraj-koul-dzroc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHaFSNTRC7dIQ
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHaFSNTRC7dIQ)
 
-# [AI Is Not Making Big Companies Efficient - It Is Exposing Why They Never Were](https://www.linkedin.com/pulse/ai-making-big-companies-efficient-exposing-why-never-neeraj-koul-dzroc)
+# AI Is Not Making Big Companies Efficient - It Is Exposing Why They Never Were
 
 There is a strange tension inside large enterprises right now.
 
@@ -73,11 +70,29 @@ The real constraints were elsewhere:
 
 Break delivery time down honestly:
 
-*In most enterprises, coding is maybe 20–30% of total cycle time.*
+```text
+T = coding
+  + review
+  + cross-team alignment
+  + integration validation
+  + deployment coordination
+  + production verification
+```
+
+
+
+
+*In some enterprise delivery systems, coding may be only a minority of end-to-end lead time. The share varies by organization, product and measurement method; 20–30% is an illustrative estimate, not a general benchmark.*
 
 If AI improves coding speed by 30%, the theoretical upper bound improvement to total delivery time is:
 
-That’s the *ceiling*.
+```text
+0.30 × 0.25 ≈ 7.5%
+```
+
+
+
+That is the direct arithmetic under those assumptions, not a universal ceiling on AI's effect. AI can also change review, testing, coordination and deployment, while bottlenecks can move.
 
 > And that assumes the rest of the system doesn’t react, it always reacts.
 
@@ -90,9 +105,15 @@ That’s the *ceiling*.
 This is not a metaphor. It’s queueing theory.
 
 - Throughput is not determined by how fast the first stage operates
-- It is determined by the slowest stable stage in the system.
+- In a serial pipeline, sustainable throughput is constrained by the bottleneck stage's capacity; real organizations also have parallel work, rework and feedback loops.
 
 At a high level:
+
+```text
+Throughput ≈ concurrency / service_time
+```
+
+
 
 If service\_time is dominated by:
 

@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { notes as posts } from '../../notes';
+import { noteContent } from '../../notes-content';
+import { site } from '../../data';
+
+export function getStaticPaths() {
+  return posts.map((post) => ({ params: { slug: post.slug }, props: { post, paragraphs: noteContent[post.slug] ?? [] } }));
+}
+const { post, paragraphs } = Astro.props;
+const canonical = new URL(`/posts/${post.slug}/`, site.domain).toString();
+const postDate = new Date(`${post.pubDate}T00:00:00Z`);
+const postDescription = paragraphs[0] ?? post.title;
+const postSchema = {
+  '@type': 'BlogPosting',
+  '@id': `${canonical}#article`,
+  mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
+  headline: post.title,
+  description: postDescription,
+  datePublished: postDate.toISOString(),
+  dateModified: postDate.toISOString(),
+  author: { '@type': 'Person', '@id': `${site.domain}/#person`, name: 'Neeraj Koul' },
+  publisher: { '@type': 'Person', '@id': `${site.domain}/#person`, name: 'Neeraj Koul' },
+  articleSection: post.category,
+  inLanguage: 'en',
+};
+const breadcrumbSchema = {
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: site.domain },
+    { '@type': 'ListItem', position: 2, name: 'Posts', item: `${site.domain}/posts/` },
+    { '@type': 'ListItem', position: 3, name: post.title, item: canonical },
+  ],
+};
+---
+<BaseLayout title={post.title} description={postDescription} canonical={canonical} ogType="article" publishedTime={postDate.toISOString()} modifiedTime={postDate.toISOString()} articleSection={post.category} jsonLd={[postSchema, breadcrumbSchema]}>
+  <article class="essay shell note-essay">
+    <header class="essay-header">
+      <a class="back-link" href="/posts/">← All posts</a>
+      <p class="eyebrow">{post.category} / POST</p>
+      <h1>{post.title}</h1>
+      <div class="essay-meta"><span>By Neeraj Koul</span><span>{postDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span><span>Short-form post</span></div>
+    </header>
+    <div class="essay-layout">
+      <div class="prose essay-content note-content">
+        {paragraphs.map((paragraph) => (
+          paragraph.startsWith('- ')
+            ? <ul>{paragraph.split('\n').map((item) => <li>{item.replace(/^-\s*/, '')}</li>)}</ul>
+            : <p>{paragraph}</p>
+        ))}
+      </div>
+      <aside class="essay-aside">
+        <p class="eyebrow">A POST</p>
+        <p>A short-form argument on engineering and the mechanics beneath software.</p>
+        <p><strong>{post.category}</strong></p>
+        <a href={`/posts/?category=${encodeURIComponent(post.category)}`}>More in this category →</a>
+      </aside>
+    </div>
+    <div class="essay-end"><span>END OF POST</span><a href="/posts/">Back to posts ↗</a></div>
+  </article>
+</BaseLayout>

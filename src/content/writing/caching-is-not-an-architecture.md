@@ -2,11 +2,12 @@
 title: "Caching Is Not an Architecture"
 description: "Caching can hide a slow system. It can also add a second system whose correctness now depends on invalidation, freshness and coordination."
 pubDate: 2026-11-25
-category: "The Economics of Software"
+category: "Distributed Systems & Architecture"
 readingTime: "7 min read"
 featured: true
 status: published
 tags: [caching, architecture, invalidation, performance]
+cover: /images/writing/caching-is-not-an-architecture.svg
 ---
 
 Caching is one of the first tools engineers reach for when a system becomes slow. It is also one of the easiest ways to make a system harder to reason about.

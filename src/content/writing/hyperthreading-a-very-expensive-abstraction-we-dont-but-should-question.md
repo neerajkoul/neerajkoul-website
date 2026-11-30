@@ -1,22 +1,19 @@
 ---
 title: 'Hyperthreading: A Very Expensive Abstraction We Don''t, but Should, Question'
-description: 'Hyperthreading: A Very Expensive Abstraction We Don''t, but Should,…'
+description: What SMT shares inside a physical core, when it helps or hurts, and why vCPU counts and software licensing can obscure the economics.
 pubDate: '2026-02-17'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 13 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/hyperthreading-a-very-expensive-abstraction-we-dont-but-should-question.svg
-sourceUrl: https://www.linkedin.com/pulse/hyperthreading-very-expensive-abstraction-we-dont-question-koul-gmhvc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQGKFzLawpcIcw
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQGKFzLawpcIcw)
 
-# [Hyperthreading: A Very Expensive Abstraction We Don't, but Should, Question](https://www.linkedin.com/pulse/hyperthreading-very-expensive-abstraction-we-dont-question-koul-gmhvc)
+# Hyperthreading: A Very Expensive Abstraction We Don't, but Should, Question
 
 Most engineering teams obsess over:
 
@@ -37,7 +34,7 @@ And that single abstraction - vCPU - hides:
 - Database licensing implications
 - Six-figure cost differences
 
-**Hyperthreading** (Intel’s term) or **SMT - Simultaneous Multithreading** (AMD’s term) - is not magic.
+**Intel Hyper-Threading** is Intel's implementation and brand name for **simultaneous multithreading (SMT)**. AMD also implements SMT; the generic architectural term is SMT. It is not magic.
 
 - It is not evil.
 - It is a utilization strategy.
@@ -48,7 +45,18 @@ And that single abstraction - vCPU - hides:
 Have you ever noticed:
 
 - Your laptop says **4 cores, 8 threads**
-- Or you run cat /proc/cpuinfo and see:
+- Or you run `cat /proc/cpuinfo` and see:
+
+```text
+processor : 0
+core id   : 0
+processor : 1
+core id   : 0
+processor : 2
+core id   : 1
+processor : 3
+core id   : 1
+```
 
 And you think:
 
@@ -59,7 +67,7 @@ What you actually have is:
 - 4 physical cores
 - 2 hardware threads per core
 
-Those 8 “processors” are logical abstractions.
+Those 8 operating-system-visible CPUs are logical processors, not eight independent physical cores.
 
 ---
 
@@ -69,13 +77,13 @@ Now, let’s build this properly from first principles.
 
 ## 1. Why This Matters
 
-- A physical CPU core is not duplicated by Hyperthreading.
-- Two vCPUs on x86 often share one physical core.
+- SMT does not duplicate an entire physical core.
+- On many x86 cloud configurations, two logical CPUs share one physical core.
 - SMT improves utilization when threads stall.
 - SMT provides little gain when threads are compute-heavy.
 - Cloud dashboards show logical CPU usage, not physical core usage.
-- Database/Software licenses often scale per vCPU.
-- And that License cost is frequently 8-10x infrastructure cost.
+- Some software licenses are priced per physical core, logical processor, vCPU or another vendor-defined metric. The licensing contract, not the hardware label alone, determines the bill.
+- License costs can exceed infrastructure costs substantially in some enterprise deployments, but an 8-10x ratio is not general; calculate it for the specific product, edition and licensing metric.
 
 > If you don’t understand this layer, you are guessing with money.
 
@@ -85,28 +93,52 @@ Now, let’s build this properly from first principles.
 
 Let’s first understand what exists physically.
 
-A modern CPU core contains:
+A modern CPU core typically includes:
 
-- Integer execution units (ALUs)
-- Floating point / vector units
-- Load-store units
-- Branch predictors
-- L1 cache
-- Private L2 cache
-- Shared L3 cache (across cores)
-- Deep instruction pipeline
+- Integer and floating-point/vector execution units
+- Load/store units and queues
+- Branch prediction structures
+- L1 instruction and data caches
+- Often a private or cluster-shared L2 cache
+- Access to a larger shared last-level cache
+- Instruction scheduling and pipeline structures
+
+The exact cache and execution-resource topology varies by microarchitecture.
 
 Now here is the key:
 
 ***Hyperthreading does NOT duplicate these.***
 
-It duplicates only:
+```text
+           Physical Core
+    --------------------------------
+    |  Execution Units (ALU/FPU)   |
+    |  Load/Store Units            |
+    |  L1 Cache                    |
+    |  L2 Cache                    |
+    --------------------------------
+          ↑                ↑
+     Thread A State   Thread B State
+```
 
-- Architectural register file
-- Program counter
-- Thread state
+
+
+Each logical processor needs its own architectural state - registers, instruction pointer and control state - but the exact implementation is microarchitecture-specific. Most execution resources are shared or dynamically partitioned: execution ports, caches, queues, predictors and load/store resources may be shared, partitioned or replicated in different ways. Saying SMT duplicates only three structures is too simplistic.
 
 Visually:
+
+```text
+                 Physical Core
+        +--------------------------------+
+        | Shared execution resources     |
+        | ALUs / vector units / load-store|
+        | queues / caches / predictors   |
+        +--------------------------------+
+             ^                    ^
+       Thread A state       Thread B state
+
+      Two hardware threads, one core.
+```
 
 Two threads. One execution engine.
 
@@ -120,17 +152,30 @@ Modern CPUs are insanely fast.
 
 Memory latency to DRAM ≈ 80–120 nanoseconds. *That is ~240–360 CPU cycles.*
 
-If a thread misses L1, L2, L3 and goes to DRAM: *Pipeline stalls for hundreds of cycles.*
+```text
+Thread A: compute compute MISS ---- stall ---- resume
+```
+
+
+
+A dependent cache miss that reaches DRAM can take hundreds of core cycles on a modern server CPU. Out-of-order execution and memory-level parallelism can hide some of that latency; SMT provides another source of independent work when one thread cannot keep the execution resources busy.
 
 Without SMT:
 
 ***During stall: Execution units idle.***
 
+```text
+Thread A: compute  MISS   stall    resume
+Thread B:        compute  compute  MISS
+```
+
+
+
 With SMT:
 
 Thread B fills bubbles.
 
-*This is why Intel whitepapers historically show ~20-30% gains in server workloads. AMD EPYC SMT documentation describes similar behavior.*
+Some server workloads gain throughput from SMT, but the uplift depends on the microarchitecture, instruction mix, memory behaviour and competing workload. Treat any published percentage as workload-specific, not a constant.
 
 > The gain depends entirely on stall frequency.
 
@@ -140,9 +185,27 @@ Thread B fills bubbles.
 
 In most Intel/AMD cloud instances:
 
+```text
+1 physical core = 2 vCPUs
+```
+
+
+
 So when your dashboard says:
 
+```text
+100 vCPUs
+```
+
+
+
 What you actually have is:
+
+```text
+50 physical cores with 2 hardware threads per core
+```
+
+
 
 But almost every monitoring dashboard shows:
 
@@ -171,36 +234,23 @@ Now let’s see why this creates a monitoring illusion.
 
 Imagine this:
 
-- Two vCPUs belong to the same physical core.
-- vCPU-1 runs a CPU-bound thread (tight loop, heavy compute).
-- vCPU-2 runs an I/O-bound thread (mostly waiting, occasional bursts).
+- Two logical CPUs belong to the same physical core. Both run CPU work during the same interval, but one workload has a different instruction mix and may make less effective use of shared execution resources. A thread that is blocked on I/O is not continuously consuming CPU, so it is misleading to describe it as both mostly waiting and showing 90-100% scheduled CPU utilization.
 
-At some point:
+The two logical CPUs can both be runnable. The scheduler schedules them as separate logical CPUs, but the underlying core shares execution resources between them. A workload may therefore receive substantial scheduled CPU time while completing less useful work per unit of time.
 
-- The CPU-bound thread aggressively consumes execution units.
-- The scheduler keeps feeding it work.
-- The I/O-bound thread wakes up and wants to run.
-- But the core’s execution resources are already saturated.
-
-So what happens?
-
-*The I/O-bound thread gets delayed. Not because it is CPU-hungry. Not because it needs many cycles. But because it shares a physical core with a thread that is dominating execution.*
+*A runnable thread can make less progress when its sibling logical CPU is also demanding shared execution resources. The scheduler sees logical CPUs; it does not generally schedule each instruction according to the sibling's exact port, cache or queue pressure. This is resource contention, not necessarily scheduler starvation.*
 
 Now look at your monitoring dashboard.
 
-Both vCPUs show:
+```text
+~90-100% utilization
+```
 
-The dashboard conclusion?
 
-> "Both threads are CPU bound."
 
-Reality?
+If both logical CPUs are continuously runnable and scheduled, both can report close to 100% CPU time even though they share one core's execution resources. The utilization metric tells you that the logical CPUs were busy; it does not tell you how much useful work each completed.
 
-- One thread is genuinely CPU bound.
-- The other is starved.
-- The hardware resource contention makes both appear equally busy.
-
-That is the half-truth.
+To establish SMT contention, compare throughput, latency and per-core performance counters (for example IPC, stalled cycles and cache behaviour) with controlled placement. Do not describe a mostly blocked I/O thread as 100% busy.
 
 ---
 
@@ -214,10 +264,10 @@ Most dashboards measure:
 
 They do **not** measure:
 
-- Execution unit contention
-- Pipeline stalls due to sibling thread dominance
-- Physical core saturation
-- Microarchitectural starvation
+- Execution-port and load/store contention
+- Cache and memory-bandwidth pressure
+- Retired instructions per cycle
+- Pipeline stalls and backend-bound cycles
 
 So two logical CPUs can look equally busy even though:
 
@@ -241,9 +291,54 @@ When the real issue may be:
 
 Think of it like this:
 
+```text
+Physical Core
+-------------------------
+| Thread A | Thread B  |
+-------------------------
+
+Thread A: heavy compute loop
+Thread B: small I/O bursts
+
+Thread A monopolizes execution units.
+
+Thread B waits longer than expected.
+
+Dashboard:
+CPU-17 = 95%
+CPU-18 = 92%
+
+Reality:
+Core = saturated by Thread A
+Thread B = starved
+```
+
+
+
+```text
+                 Physical Core
+        +--------------------------------+
+        | Shared execution resources     |
+        | ALUs / vector units / load-store|
+        | queues / caches / predictors   |
+        +--------------------------------+
+             ^                    ^
+        Thread A              Thread B
+        compute-heavy         runnable work
+
+        Both are scheduled, but compete
+        for shared core resources.
+```
+
 ### The Dangerous Mental Shortcut
 
 When dashboards show:
+
+```text
+100 CPUs at 80%
+```
+
+
 
 Engineers instinctively multiply:
 
@@ -276,6 +371,12 @@ Can make the system look broadly CPU constrained.
 
 We shouldn’t swing the pendulum too far. I just wanted to get the message of not blindly concluding the CPU %ages.
 
+```text
+CPU utilization = 100%
+```
+
+
+
 When you see:
 
 On a hyperthreaded system, do not immediately conclude:
@@ -303,8 +404,7 @@ Then there is no SMT contention.
 
 In that case:
 
-- 100% CPU means exactly what you think
-- You are saturating real cores
+- 100% on a logical CPU means that logical CPU was non-idle for the measurement interval. It does not, by itself, quantify useful throughput or prove the physical core is saturated. Correlate with sibling activity and hardware counters.
 
 Hyperthreading is not the problem.
 
@@ -376,6 +476,12 @@ In fact, it often improves overall throughput.
 
 ### The Real Takeaway
 
+```text
+100% CPU utilization
+```
+
+
+
 Do not treat:
 
 as a smoking gun .
@@ -440,8 +546,8 @@ From outside, it looks like:
 
 But reality:
 
-- Chef A is doing all the real cooking.
-- Chef B is mostly waiting.
+- Chef A is consuming a large share of the available execution capacity.
+- Chef B is making less progress because the resources it needs are shared.
 
 That is contention.
 
@@ -472,8 +578,8 @@ That’s the upside.
 
 Hyperthreading is useful when:
 
-- One chef waits.
-- The burner would otherwise sit idle.
+- One thread is stalled on a dependency.
+- The core has execution resources that another thread can use.
 
 It does not create:
 
@@ -481,13 +587,7 @@ It does not create:
 - Double cooking capacity.
 - Guaranteed fairness.
 
-If both chefs cook aggressively at the same time:
-
-- They compete.
-- One can dominate.
-- The other can starve.
-
-And that is exactly what happens with two vCPUs sharing one physical core.
+If both chefs cook aggressively at the same time, they compete for the same appliances. One workload may make more progress than the other, depending on the instruction mix and the core's resource allocation. This is an analogy for shared-resource contention, not a claim that the hardware scheduler always starves one logical CPU.
 
 Simple kitchen. One burner. Two chefs. No magic.
 
@@ -508,7 +608,7 @@ Examples:
 - Mixed transactional systems
 - Some microservice workloads
 
-Here 15–30% gain is realistic.
+SMT gains are workload- and microarchitecture-dependent. Published and measured gains vary widely; treat 15–30% as an illustrative range sometimes observed in server workloads, not a promise or a sizing constant. Benchmark the actual workload.
 
 ---
 
@@ -585,9 +685,11 @@ If you run such workloads on a hyperthreaded system:
 
 There is no second execution engine.
 
-So instead of:
+```text
+2 workers = 2 cores worth of work
+```
 
-You get:
+
 
 The effects are subtle but real:
 
@@ -611,13 +713,17 @@ You may just be saturating shared execution resources inefficiently.
 
 ### Why Disabling HT Can Help
 
-When you disable Hyperthreading:
+When SMT is disabled, the operating system sees one logical CPU per enabled physical core. A worker pinned to one such logical CPU avoids a sibling hardware thread on that core, but it does not automatically own the core exclusively: other processes can still be scheduled there unless affinity or isolation is configured.
+- There is no sibling hardware thread on that physical core.
+- Contention for resources shared specifically between SMT siblings is removed.
+- Cache and memory pressure from other cores or processes can still exist.
+- IPC and latency may improve, but the result must be measured.
 
-- Each worker gets an entire physical core.
-- No sibling thread competes for execution units.
-- Cache pressure per core drops.
-- Memory access becomes more predictable.
-- IPC often increases.
+```text
+2 workers = 1 core under contention
+```
+
+
 
 For compute-heavy database workloads, this can result in:
 
@@ -663,11 +769,9 @@ Used by:
 - IBM Db2
 - Many commercial OLAP engines
 
-You pay per core made available to the software.
+Licensing rules vary by vendor, product, edition, deployment model and contract. Some count physical cores with minimums or core factors; some cloud license-included offerings price by configured vCPU; BYOL terms may differ. Do not assume that every vendor charges per core made visible to the operating system.
 
-In cloud marketplaces (pay-as-you-go images), the “core” often maps to vCPU.
-
-In BYOL models, vendors may count:
+In cloud marketplaces, license-included products may meter configured vCPUs rather than physical cores. In BYOL models, vendors may count:
 
 - Physical cores
 - Or vCPUs
@@ -679,11 +783,7 @@ The contract detail matters enormously.
 
 ### b. Per-vCPU Licensing (Common in Cloud Images)
 
-In many cloud marketplace images (for example SQL Server Enterprise on AWS/Azure):
-
-- You pay license per vCPU
-- Hyperthreading doubles the licensable unit count
-- Even though real compute does not double
+Some license-included cloud images calculate the software component from configured vCPUs. The exact billing rules are product- and platform-specific. On AWS, for example, CPU options can change the configured vCPU count used for Windows and SQL Server license charges on eligible license-included AMIs; the instance's underlying compute charge is generally not reduced just because fewer vCPUs are exposed. Verify the current product terms before doing TCO math.
 
 This is where HT inflates license cost linearly.
 
@@ -710,82 +810,66 @@ In many enterprise deployments:
 
 > License cost per vCPU >> compute cost per vCPU.
 
-Using illustrative but realistic numbers:
-
-- Compute per vCPU: $0.0425/hr (example derived from AWS c6i.large ≈ $0.085 / 2 vCPUs)
-- License per vCPU: $0.375/hr (example from public SQL Server Enterprise pay-as-you-go pricing)
-
-License is ~9× compute.
-
-*This flips intuition. Infrastructure is cheap. Software is expensive.*
+A license can dominate compute cost in some enterprise deployments, but there is no portable per-vCPU ratio. Rates vary by region, operating system, instance family, licensing channel, edition, commitment and contract. Keep compute and software licensing as separate line items and use a current quote for the exact deployment.
 
 ---
 
 ## Cost Comparison
 
-Let’s assume:
+A useful comparison has to separate throughput, instance price and licensing units. They are not interchangeable.
 
-SMT gives 30% uplift. 1 physical core = 2 vCPUs.
+Assume a benchmark on one workload finds:
 
----
+- **SMT on:** 50 physical cores, 100 configured vCPUs, throughput equivalent to 65 reference cores.
+- **SMT off:** 65 physical cores, 65 configured vCPUs, the same measured throughput.
+- **License model:** purely for this example, the vendor charges per configured vCPU at rate `L` per hour.
 
-### Case A - SMT Enabled
+The license line items would be:
 
-Provision:
+```text
+SMT on:   100 × L per hour
+SMT off:   65 × L per hour
+Difference: 35 × L per hour
+```
 
-Cost:
+That is a 35% reduction in the license-metered vCPU count. It is **not automatically a 35% reduction in total cost**.
 
----
+The total-cost comparison is:
 
-### Case B - SMT Disabled
+```text
+SMT on:
+  compute price of the 50-core / 100-vCPU configuration
+  + 100 × license rate
 
-Provision:
+SMT off:
+  compute price of the 65-core / 65-vCPU configuration
+  +  65 × license rate
 
-Cost:
+Annual difference:
+  (SMT-on hourly total - SMT-off hourly total) × 8,760
+```
 
----
+The compute prices must come from the actual instance types or fleet shapes needed to deliver the measured throughput. They cannot be estimated by multiplying vCPU count by a generic per-vCPU compute rate. On AWS, changing CPU options does not generally reduce the EC2 compute charge for ordinary AMIs; eligible license-included Windows and SQL Server AMIs have separate licensing behaviour. See the AWS CPU-options documentation before applying this model.
 
-### The Result
-
-You provision **more compute**, but total cost drops by ≈ $103K/year.
-
-Why?
-
-Because:
-
-License delta overwhelms compute delta.
-
-Compute increase: ~$1.3/hr
-
-License decrease: ~$13/hr
-
-When software dominates cost, optimizing core semantics matters more than optimizing vCPU count.
+The conclusion is conditional: if the workload meets its throughput and latency targets with fewer configured vCPUs, and the actual license contract meters those configured vCPUs, SMT-off or a custom CPU configuration may reduce the license component. A six-figure saving requires real workload benchmarks, actual instance prices and the applicable license terms. The earlier $103K/year figure was not supported by the arithmetic and has been removed.
 
 ---
 
 ## 11. ARM Changes the Economics
 
-AWS Graviton:
-
-1 vCPU = 1 physical core No SMT siblings.
+AWS Graviton instances expose one vCPU per physical core; they do not expose SMT sibling threads. That mapping is useful, but it does not mean a Graviton vCPU and an x86 vCPU deliver identical performance.
 
 Example:
 
-m7g.large ≈ $0.0816/hr . Comparable Intel m6i.large ≈ ~$0.096/hr
-
-*Often better price/performance per dollar.*
+Instance prices vary by region, operating system, purchase option and date. Compare the same region, tenancy, operating system, memory, network and purchase commitment, then benchmark the application. Do not treat a pair of historical hourly prices as a general price/performance result.
 
 Now apply licensing logic:
 
-If vendor licenses per vCPU in cloud:
+If a vendor's contract or license-included cloud image prices by configured vCPU:
 
-On x86: 100 vCPUs = 50 cores
+On an x86 instance configured with SMT2, 100 vCPUs may represent 50 physical cores. On AWS Graviton, 100 vCPUs represent 100 physical cores. This is a topology distinction, not a performance equivalence: compare the actual processor generations and benchmark results. Software support and license terms still need checking.
 
-On ARM: 100 vCPUs = 100 cores
-
-Cleaner mapping. No sibling contention. More predictable scaling.
-
-For licensed databases, ARM can significantly improve cost-per-effective-core ( provided it can run on the same).
+For licensed databases, ARM may improve cost per unit of useful throughput, but only if the database is supported on that architecture and the vendor's license terms make the comparison favourable.
 
 ---
 
@@ -802,7 +886,10 @@ You are not choosing ideology.
 
 You are aligning:
 
-Silicon Workload License model Cost structure
+- Silicon
+- Workload
+- License model
+- Cost structure
 
 This math can help big time in reducing TCO.
 
@@ -837,5 +924,11 @@ But we rarely question:
 - Are we paying for idle pipeline bubbles?
 
 > Hyperthreading is not magic. It is not evil. It is a tradeoff. But unexamined tradeoffs become silent tax. On performance. On predictability. On licensing. On cost. ***And sometimes that tax is six figures annually.***
+
+```text
+vCPU usage = 85-95%
+```
+
+
 
 ---

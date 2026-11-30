@@ -3,14 +3,13 @@ title: What Prevents Big Companies from Getting Efficiency Gains from AI Tools
 description: '- Copilots enabled. - Internal LLM platforms launched. - “AI transformation”
   townhalls…'
 pubDate: '2026-03-03'
-category: Engineering Judgement
+category: "Engineering Teams & Culture"
 readingTime: 7 min read
 featured: false
 status: published
 tags:
 - engineering-judgement
 cover: /images/writing/what-prevents-big-companies-from-getting-efficiency-gains-from-ai-tools.svg
-sourceUrl: null
 sourceImages: []
 ---
 

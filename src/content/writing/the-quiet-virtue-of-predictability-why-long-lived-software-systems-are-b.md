@@ -1,24 +1,20 @@
 ---
 title: '"The Quiet Virtue of Predictability" - Why long-lived software systems are
   built for readers, not writers'
-description: '"The Quiet Virtue of Predictability" - Why long-lived software systems
-  are built for readers, not…'
+description: Why long-lived software systems must optimize for the next reader - predictable behavior, visible side effects, explicit control flow and lower cognitive load.
 pubDate: '2026-03-14'
-category: Engineering Judgement
+category: "Distributed Systems & Architecture"
 readingTime: 26 min read
 featured: false
 status: published
 tags:
 - engineering-judgement
 cover: /images/writing/the-quiet-virtue-of-predictability-why-long-lived-software-systems-are-b.svg
-sourceUrl: https://www.linkedin.com/pulse/quiet-virtue-predictability-why-long-lived-software-neeraj-koul-jmjxc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQHeUSVWee9zcg
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQHeUSVWee9zcg)
 
-# ["The Quiet Virtue of Predictability" - Why long-lived software systems are built for readers, not writers](https://www.linkedin.com/pulse/quiet-virtue-predictability-why-long-lived-software-neeraj-koul-jmjxc)
+# "The Quiet Virtue of Predictability" - Why long-lived software systems are built for readers, not writers
 
 ---
 
@@ -62,6 +58,13 @@ Eventually the code becomes something slightly different from what it originally
 Engineers open files written years earlier and attempt to reconstruct what the system does.
 
 A small piece of code might look harmless:
+
+```text
+if order.status == "completed" and not order.is_retry:
+    processShipment(order)
+```
+
+
 
 But someone encountering this for the first time immediately has questions.
 
@@ -115,6 +118,17 @@ If the mental model is wrong, the engineer is navigating with an incorrect map.
 - They introduce subtle bugs while resolving existing ones.
 
 Consider a small example.
+
+```python
+def get_user(user_id):
+    user = db.fetch(user_id)
+    analytics.track("user_fetched", user_id)
+    cache.warm(user)
+    return user
+```
+
+
+
 
 The name suggests something simple: *retrieve a user.*
 
@@ -202,9 +216,43 @@ Implicit behavior occurs when the language or framework performs actions that ar
 
 Consider a simple Python example.
 
+```text
+class Logger:
+    def __init__(self):
+        print("Logger initialized")
+
+logger = Logger()
+```
+
+
+
+```python
+class Logger:
+    def __init__(self):
+        print("Logger initialized")
+
+logger = Logger()
+
+class Database:
+    def __init__(self):
+        self.logger = Logger()
+
+db = Database()
+```
+
 Nothing surprising here. Creating the object prints a message.
 
 Now imagine this:
+
+```text
+class Database:
+    def __init__(self):
+        self.logger = Logger()
+
+db = Database()
+```
+
+
 
 Creating a instance now **implicitly initializes a logger**.
 
@@ -215,6 +263,12 @@ Creating a instance now **implicitly initializes a logger**.
 - The problem is that the behavior is **not obvious from the call site**.
 
 When a reader sees:
+
+```text
+db = Database()
+```
+
+
 
 - they cannot reliably predict what work this statement performs.
 - Does it open connections? Initialize caches? Start background threads?
@@ -227,16 +281,60 @@ The behavior is hidden behind indirection. The predictability of the system has 
 
 Another subtle source of unpredictability is **operator overloading**.
 
-- Operators feel simple because we learned them early. , , feel primitive and trustworthy.
+- Operators feel simple because we learned them early. `+`, `*` and `==` feel primitive and trustworthy.
 - But in many languages these operators can be redefined.
 
 Consider Python:
 
+```text
+class Vector:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+```
+
+
+
+```python
+class Vector:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+
+class Metrics:
+    def __add__(self, other):
+        log_metric("merge")
+        return combine_metrics(self, other)
+
+v1 + v2
+```
+
 Now this expression works:
+
+```text
+v1 + v2
+```
+
+
 
 The expression looks mathematically simple.
 
 But now consider a different implementation:
+
+```text
+class Metrics:
+    def __add__(self, other):
+        log_metric("merge")
+        return combine_metrics(self, other)
+```
+
+
 
 - The same operator now performs **logging, merging, and allocation**.
 - The visual representation of the code has stayed simple.
@@ -244,7 +342,7 @@ But now consider a different implementation:
 
 The reader must now ask:
 
-- What does mean here?
+- What does `+` mean here?
 - Is it cheap?
 - Does it allocate memory?
 - Does it trigger side effects?
@@ -261,6 +359,24 @@ Many languages provide powerful **meta-programming capabilities**.
 - While powerful, it often introduces significant unpredictability.
 
 Python again provides a simple example.
+
+```text
+class Dynamic:
+    def __getattr__(self, name):
+        return f"Called {name}"
+```
+
+
+
+```python
+class Dynamic:
+    def __getattr__(self, name):
+        return f"Called {name}"
+
+d = Dynamic()
+print(d.anything)
+print(d.something_else)
+```
 
 Now:
 
@@ -289,11 +405,26 @@ Another common way predictability breaks is through **hidden control flow**.
 
 Example:
 
+```text
+processRequest()
+validateUser()
+storeData()
+sendResponse()
+```
+
 The sequence is obvious.
 
 - But modern frameworks often introduce layers that obscure this flow.
 
 Consider a simplified Java example with annotations.
+
+```java
+@Transactional
+public void transferMoney(Account a, Account b, int amount) {
+    debit(a, amount);
+    credit(b, amount);
+}
+```
 
 The code looks simple.
 
@@ -306,6 +437,7 @@ But the annotation triggers behavior implemented elsewhere:
 - Interceptors
 
 The actual execution path now looks more like:
+
 
 - The developer reading the method cannot see this flow directly.
 - The logic is **distributed across frameworks, proxies, and runtime code generation**.
@@ -853,6 +985,15 @@ One goal is expressive power:
 - meta-programming,
 - rich abstraction mechanisms.
 
+```text
+d = Dynamic()
+
+print(d.anything)
+print(d.something_else)
+```
+
+
+
 These allow developers to compress complex ideas into compact forms. They can feel elegant.
 
 - But they compress reasoning.
@@ -885,7 +1026,13 @@ Many features common in other languages were intentionally excluded - not becaus
 - No implicit numeric conversions.
 - No inheritance hierarchies.
 - Limited meta-programming.
-- Explicit error handling rather than exceptions.
+- Explicit returned errors as the idiomatic path (with panic/recover available for exceptional conditions).
+
+```text
+obj.foo
+```
+
+
 
 *To developers accustomed to more expressive languages, these omissions can feel restrictive.**Viewed through the lens of predictability, the intent becomes clear.*
 
@@ -897,9 +1044,10 @@ Many features common in other languages were intentionally excluded - not becaus
 
 Go's error handling model is the most visible manifestation of this philosophy.
 
-- Many languages rely on exceptions, where errors propagate implicitly through the call stack. A function may fail in ways not visible in its signature.
+- Many languages use exceptions, which can propagate implicitly through the call stack. A function may fail in ways not visible in its signature.
 
 Go takes a different approach. Errors are returned explicitly.
+
 
 *To developers encountering Go for the first time, this pattern often feels repetitive.*
 
@@ -907,7 +1055,7 @@ But the repetition serves a purpose.
 
 - Control flow remains visible.
 - A reader can immediately see where failures may occur and how they are handled.
-- Nothing is hidden behind implicit mechanisms.
+- The common error path is visible at the call site, though panics, deferred functions and framework behavior still need to be understood.
 
 *The code behaves exactly as it appears.*
 
@@ -920,7 +1068,131 @@ But the repetition serves a purpose.
 
 This is not accidental.
 
+
+
+```text
+processRequest();
+validateUser();
+storeData();
+sendResponse();
+```
+
+
+
+```text
+@Transactional
+public void transferMoney(Account a, Account b, int amount) {
+    debit(a, amount);
+    credit(b, amount);
+}
+```
+
+
+
+```text
+proxy -> transaction manager -> transferMoney() -> commit/rollback
+```
+
+
+
+```text
+def create_user(user_data):
+    user = db.insert(user_data)
+    send_welcome_email(user)
+    metrics.increment("users_created")
+    return user
+```
+
+
+
+```text
+for _ in range(3):
+    try:
+        create_user(data)
+        break
+    except DatabaseError:
+        retry()
+```
+
+
+
+```text
+user, err := repository.CreateUser(data)
+if err != nil {
+    return err
+}
+
+err = email.SendWelcome(user)
+if err != nil {
+    return err
+}
+
+metrics.Increment("users_created")
+```
+
+
+
+```text
+result = {k: v for k, v in data.items() if k in allowed and v and not v.expired}
+```
+
+
+
+```text
+filtered = {}
+
+for key, value in data.items():
+    if key not in allowed:
+        continue
+    if not value:
+        continue
+    if value.expired:
+        continue
+    filtered[key] = value
+```
+
+
+
+```text
+result = {k: v for k, v in data.items() if k in allowed and v and not v.expired}
+```
+
+
+
+```text
+filtered = {}
+
+for key, value in data.items():
+    if key not in allowed:
+        continue
+
+    if not value:
+        continue
+
+    if value.expired:
+        continue
+
+    filtered[key] = value
+```
+
+
+
+```text
+createUser()
+  → insert into database
+  → send welcome email
+```
+
 - It is the result of a deliberate design decision: favor clarity over cleverness.
+
+```go
+user, err := repository.CreateUser(data)
+if err != nil {
+    return err
+}
+```
+
+
 
 *To developers encountering Go for the first time, these constraints sometimes feel limiting. But constraints serve a purpose.*
 
@@ -970,9 +1242,24 @@ Hidden side effects break the mental model of the reader.
 
 - Whenever possible, keep operations explicit.
 
+```go
+get_user(id)
+```
+
+
+
 Instead of:
 
+
 Prefer something closer to:
+
+```go
+user := repository.Fetch(id)
+metrics.RecordUserFetch()
+```
+
+
+
 
 The sequence of actions becomes visible.
 
@@ -986,6 +1273,15 @@ Implicit control flow often hides important behavior.
 - Predictable systems prefer visible control flow.
 
 Go’s explicit error handling is one example of this philosophy.
+
+```text
+user, err := service.GetUser(id)
+if err != nil {
+    return err
+}
+```
+
+
 
 The reader can immediately see how failure is handled.
 

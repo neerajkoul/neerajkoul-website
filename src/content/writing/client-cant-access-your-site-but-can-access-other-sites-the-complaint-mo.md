@@ -1,24 +1,20 @@
 ---
 title: '"Client can''t access your site, but can access other sites" - The Complaint
   Most Teams Ignore (Until It''s Real)'
-description: '"Client can''t access your site, but can access other sites" - The Complaint
-  Most Teams Ignore (Until It''s…'
+description: A production DNS incident involving stale resolver answers, load-balancer IP rotation, TTLs and client-side retry strategies.
 pubDate: '2026-02-17'
-category: Engineering Judgement
+category: "Systems & Performance"
 readingTime: 6 min read
 featured: false
 status: published
 tags:
 - engineering-judgement
 cover: /images/writing/client-cant-access-your-site-but-can-access-other-sites-the-complaint-mo.svg
-sourceUrl: https://www.linkedin.com/pulse/your-site-down-client-can-access-other-sites-complaint-neeraj-koul-z1igc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQG85uBKhEs2Pw
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQG85uBKhEs2Pw)
 
-# ["Client can't access your site, but can access other sites" - The Complaint Most Teams Ignore (Until It's Real)](https://www.linkedin.com/pulse/your-site-down-client-can-access-other-sites-complaint-neeraj-koul-z1igc)
+# "Client can't access your site, but can access other sites" - The Complaint Most Teams Ignore (Until It's Real)
 
 Every production team has heard this.
 
@@ -90,22 +86,60 @@ Nothing obvious. So we moved deeper.
 
 ## Step 2 - Compare DNS Resolution
 
+```bash
+dig ourdomain.com
+```
+
+
+
 We ran:
+
 
 On our machine:
 
+```text
+IP2
+IP3
+```
+
+
+
+
 On the client machine:
+
+```text
+IP1
+IP2
+```
+
+
+
 
 ***That divergence mattered.***
 
 Then we ran this on the client machine:
 
+```bash
+dig +trace ourdomain.com
+```
+
+
+
+
 **Important difference:**
 
 - *Normal dig* **→ uses the configured recursive resolver (usually ISP DNS)**
-- *dig +trace* **→ walks the authoritative DNS chain directly, bypassing caches**
+- `dig +trace` performs iterative resolution starting from root hints rather than asking the configured recursive resolver for the final answer. It is useful for inspecting the delegation path, but it is not a universal proof of what every authoritative server or client-side cache returned.
 
 +trace returned:
+
+```text
+IP2
+IP3
+```
+
+
+
 
 Authoritative DNS no longer contained IP1.
 
@@ -117,7 +151,29 @@ Authoritative DNS no longer contained IP1.
 
 When someone types:
 
+```text
+ourdomain.com
+```
+
+
+
 Resolution path is:
+
+```text
+Client
+   ↓
+OS Stub Resolver
+   ↓
+Recursive Resolver (ISP DNS)
+   ↓
+Authoritative DNS (Route53)
+   ↓
+Load Balancer DNS
+   ↓
+A Records (LB node IPs)
+```
+
+
 
 > **DNS is not a centralized database. It is a distributed cache hierarchy.** Every recursive resolver holds its own snapshot. And those snapshots are governed by TTL.
 
@@ -125,7 +181,7 @@ Resolution path is:
 
 ## DNS TTL - What It Actually Means
 
-TTL (Time To Live) is a caching directive.
+DNS TTL is the maximum cache lifetime advertised for a resource record; resolver serve-stale policies and non-conforming caches can complicate what clients observe.
 
 If **TTL = 300 seconds**:
 
@@ -135,7 +191,7 @@ Another client hitting that resolver at 12:04:50 gets the cached record with 40 
 
 Resolvers decrement TTL. They do not reset it per client.
 
-**Common TTL value is 300 seconds.**
+**300 seconds is a common operational choice, not a protocol default or universal best value.**
 
 ---
 
@@ -158,7 +214,7 @@ Resolvers decrement TTL. They do not reset it per client.
 - Rotated IPs linger
 - Incidents last longer
 
-So 300 seconds is the operational sweet spot:
+Therefore 300 seconds can be a reasonable compromise for some domains, but the right TTL depends on change frequency, resolver behavior, availability strategy and authoritative query capacity:
 
 - Fast enough propagation
 - Not too chatty
@@ -184,17 +240,47 @@ Load balancers periodically rotate front-end nodes for:
 
 *So A records evolve over time.*
 
+```text
+IP1, IP2
+```
+
+
+
 **Example**:
 
 Earlier:
 
 Later:
 
+
+
+```text
+IP2, IP3
+```
+
 That is normal. The issue was that some ISP recursive resolvers were still returning:
+
+```text
+IP1, IP2
+```
+
+
 
 Even though authoritative DNS had moved on. Users behind those ISPs attempted:
 
+```text
+Client → IP1 → timeout
+```
+
+
+
 From our network:
+
+```text
+Client → IP2/IP3 → healthy
+```
+
+
 
 ***Two DNS realities coexisted.***
 
@@ -211,6 +297,12 @@ Some ISPs:
 ### 1. Enforce TTL Floors
 
 If TTL = 60 seconds, they may enforce:
+
+```text
+minimum TTL = 300 seconds
+```
+
+
 
 Why?
 
@@ -240,11 +332,17 @@ Under stress, some recursive systems:
 
 Path may look like:
 
+```text
+Client → Router DNS → ISP Edge Cache → ISP Core Resolver → Authoritative
+```
+
+
+
 Multiple layers = multiple cache behaviors.
 
 TTL semantics degrade across layers.
 
-***DNS is eventually consistent. But some resolvers stretch that definition further than others.***
+***DNS answers are cached independently across clients and recursive resolvers; changes become visible according to TTLs, refresh behavior and resolver policies. Calling all DNS behavior simply 'eventual consistency' can hide these distinctions.***
 
 ---
 
@@ -293,6 +391,12 @@ Things break when:
 
 Now the client flow becomes:
 
+```text
+Client → Stale IP → Timeout
+```
+
+
+
 If the problem persists beyond the TTL window, it strongly suggests a caching layer is not respecting TTL semantics.
 
 That layer is often:
@@ -315,9 +419,17 @@ Outage duration depends on resolver behavior - and on whether your client logic 
 
 We configured our application to use:
 
+```text
+8.8.8.8
+8.8.4.4
+```
+
+
+
+
 This bypassed the ISP resolver.
 
-Google Public DNS respected TTL strictly.
+Using a different recursive resolver changed the observed answer in this incident. Do not assume any public resolver is immune to stale-answer behavior; verify its documented serve-stale and cache policies.
 
 ***Resolution returned the current IP set.***
 
@@ -327,14 +439,7 @@ Google Public DNS respected TTL strictly.
 
 ## Why Public DNS Often "Works Better"
 
-Resolvers like Google and Cloudflare:
-
-- Strict TTL adherence
-- Massive distributed infrastructure
-- Strong operational discipline
-- Global anycast footprint
-
-They are less likely to serve stale records. That’s why switching often fixes such incidents instantly.
+Public resolvers such as Google Public DNS and Cloudflare operate large anycast infrastructures, but caching and serve-stale behavior are policy- and failure-dependent. Compare their published resolver behavior rather than assuming strict TTL adherence. That’s why switching often fixes such incidents instantly.
 
 ---
 
@@ -364,7 +469,7 @@ This metadata fuels:
 - Behavioral analytics
 - Ad ecosystem refinement
 
-> Free DNS is strategic infrastructure. Not charity.
+> Public DNS is strategic infrastructure. Its business models and data practices differ by provider; domain lookups can expose metadata, but do not by themselves reveal the full contents of HTTPS traffic.
 
 ---
 
@@ -372,17 +477,47 @@ This metadata fuels:
 
 Hardcoding 8.8.8.8 shifts dependency from:
 
+```text
+User ISP
+```
+
+
+
 To:
+
+
+
+```text
+Google
+```
 
 That relocates risk.
 
 > The robust solution is to design clients tolerant to stale IPs.
 
+```text
+resolve → try first IP → fail → give up
+```
+
+
+
 Instead of:
+
 
 Design:
 
+
 Because:
+
+
+
+```text
+resolve → get IP list
+try IP1
+if fail → try IP2
+if fail → re-resolve
+retry
+```
 
 - Load balancers return multiple A records
 - One stale IP should not cause outage

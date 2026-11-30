@@ -1,27 +1,19 @@
 ---
 title: The Shape of Scalable Software - Threads, Event Loops, Async Runtimes, and
   the Physics of Waiting
-description: The Shape of Scalable Software - Threads, Event Loops, Async Runtimes,
-  and the Physics of…
+description: A first-principles exploration of waiting, threads, I/O multiplexing, event loops, async runtimes, kernel scheduling and hardware constraints.
 pubDate: '2026-03-11'
-category: The Physics of Computing
+category: "Systems & Performance"
 readingTime: 52 min read
 featured: false
 status: published
 tags:
 - the-physics-of-computing
 cover: /images/writing/the-shape-of-scalable-software-threads-event-loops-async-runtimes-and-th.svg
-sourceUrl: https://www.linkedin.com/pulse/shape-scalable-software-threads-event-loops-async-runtimes-koul-kdqxc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQGSlcu_wsGJUA
-- https://media.licdn.com/dms/image/v2/D5612AQFIv8If9VOmqg/article-inline_image-shrink_1000_1488/B56Zzc7yzXHkAU-/0/1773233195971?e=1797465600&v=beta&t=tgkKa3njTXZFDuj6lxbGEvwJkKHFZAIRhu0f46UHT8k
-- https://media.licdn.com/dms/image/v2/D5612AQFfQATI8IznCQ/article-inline_image-shrink_1500_2232/B56Zzc8OstHMAU-/0/1773233308156?e=1797465600&v=beta&t=sVZX8DRjei0uq6HSsXAbTDafssVHz-7Mjv9OwIi_fgA
-- https://media.licdn.com/dms/image/v2/D5612AQHjCq0E-7KQnw/article-inline_image-shrink_1000_1488/B56Zzci1.RHcAU-/0/1773226653628?e=1797465600&v=beta&t=AXKeCRE69YfPwEG8TA7J4K4Dghc7p0zRAh3xVs_p1Lg
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQGSlcu_wsGJUA)
-
-# [The Shape of Scalable Software - Threads, Event Loops, Async Runtimes, and the Physics of Waiting](https://www.linkedin.com/pulse/shape-scalable-software-threads-event-loops-async-runtimes-koul-kdqxc)
+# The Shape of Scalable Software - Threads, Event Loops, Async Runtimes, and the Physics of Waiting
 
 ### Introduction
 
@@ -196,6 +188,18 @@ The real bottleneck lies elsewhere.
 
 To understand this, it helps to examine the rough latency of different operations inside a computer system.
 
+```text
+CPU register access        ~1 cycle
+L1 cache                   ~4 cycles
+L2 cache                   ~12 cycles
+L3 cache                   ~40 cycles
+Main memory                ~200 cycles
+SSD access                 ~100,000 cycles
+Network round trip         ~1,000,000+ cycles
+```
+
+
+
 These numbers are not exact, but they illustrate an important hierarchy.
 
 - As we move away from the CPU core, latency increases dramatically.
@@ -207,9 +211,43 @@ From the CPU’s perspective, the outside world moves in slow motion.
 
 ---
 
+### The Three Common Concurrency Models
+
+The evolution of concurrency is easier to understand when we separate the application-level request from the operating-system thread that executes it. These models do not change the physical latency of a database or network operation. They change what the program keeps occupied while that operation is pending.
+
+![A conceptual comparison of thread-per-request, event-loop and asynchronous-runtime concurrency models](/images/diagrams/concurrency-models.svg)
+
+In a thread-per-request design, a request commonly owns a thread while it blocks. An event-loop design centralises readiness notification and runs callbacks or handlers for work that can make progress. An asynchronous runtime adds a task abstraction and schedules runnable tasks over a smaller pool of operating-system threads. The details vary by runtime, but the underlying question remains the same: how much execution state must remain resident while a request waits?
+
 ### Visualizing the Latency Pyramid
 
+
 It is often helpful to visualize these latencies as a pyramid.
+
+```text
+                 CPU Registers
+                  (1 cycle)
+                     ▲
+                   L1 Cache
+                  (~4 cycles)
+                     ▲
+                   L2 Cache
+                 (~10-15 cycles)
+                     ▲
+                   L3 Cache
+                  (~40 cycles)
+                     ▲
+                     RAM
+                  (~200 cycles)
+                     ▲
+                    Disk
+               (~100,000 cycles)
+                     ▲
+                   Network
+              (~1,000,000+ cycles)
+```
+
+
 
 *Each layer represents a dramatic increase in latency.*
 
@@ -236,6 +274,15 @@ The server processes the request and may perform several operations:
 - send a response
 
 At a conceptual level, this sequence appears simple.
+
+```text
+receive request
+query database
+call service
+send response
+```
+
+
 
 But each of these steps introduces latency.
 
@@ -269,7 +316,25 @@ In early server architectures, the most natural solution to waiting was the **th
 
 Conceptually, the architecture looked like this:
 
+```text
+Request 1 → Thread 1
+Request 2 → Thread 2
+Request 3 → Thread 3
+Request 4 → Thread 4
+```
+
+
+
 Each thread executed a sequential flow of operations.
+
+```text
+read request
+process request
+query database
+write response
+```
+
+
 
 This model had several advantages.
 
@@ -334,6 +399,14 @@ At the level of programming languages, a thread appears deceptively simple.
 
 From the programmer’s perspective it behaves like this:
 
+```text
+thread A → handles request A
+thread B → handles request B
+thread C → handles request C
+```
+
+
+
 - Each thread runs its own code.
 - If one thread blocks, the operating system schedules another.
 
@@ -341,7 +414,7 @@ This mental model is convenient, but it hides the reality of what a thread actua
 
 - *A thread is not merely a logical construct. It is a* ***kernel-managed execution context****.*
 
-Each thread contains several pieces of state that the operating system must maintain.
+Each thread contains several pieces of state that the operating system must maintain. Stack reservation and commit behaviour are OS-, runtime- and configuration-dependent; the common 1-8 MiB range is not a universal per-thread physical-memory cost.
 
 These include:
 
@@ -378,6 +451,15 @@ To ensure the program never runs out of stack space during deep call chains, ope
 
 Typical defaults look like this.
 
+```text
+Linux pthread thread     ~8 MB stack
+Java thread              ~1 MB stack
+Rust thread              ~2 MB stack
+Windows thread           ~1 MB stack
+```
+
+
+
 These numbers are surprisingly large.
 
 - The reason is safety.
@@ -391,9 +473,21 @@ Let us examine a simple example.
 
 The total memory requirement becomes:
 
+```text
+10,000 threads × 1 MB = 10 GB
+```
+
+
+
 *This memory is reserved even if most of the stack remains unused.*
 
 If the system uses Linux pthreads with the default eight megabyte stack, the requirement becomes:
+
+```text
+10,000 threads × 8 MB = 80 GB
+```
+
+
 
 At this point the concurrency model itself becomes the limiting factor.
 
@@ -405,7 +499,27 @@ At this point the concurrency model itself becomes the limiting factor.
 
 ### Visualizing Stack Allocation
 
+```text
+Thread 1   → [ 1 MB stack reservation ]
+Thread 2   → [ 1 MB stack reservation ]
+Thread 3   → [ 1 MB stack reservation ]
+Thread 4   → [ 1 MB stack reservation ]
+...
+Thread N   → [ 1 MB stack reservation ]
+```
+
 The difference becomes clearer when visualized.
+
+```text
+Thread 1   → [ 1 MB stack ]
+Thread 2   → [ 1 MB stack ]
+Thread 3   → [ 1 MB stack ]
+Thread 4   → [ 1 MB stack ]
+...
+Thread N   → [ 1 MB stack ]
+```
+
+
 
 - Each thread carries its own stack regardless of whether it is actively executing or simply waiting for I/O.
 - This design made sense in an era where servers handled hundreds of connections.
@@ -435,13 +549,13 @@ The process looks roughly like this:
 This process is known as a **context switch**.
 
 - Context switches are not free.
-- Even on modern processors, they may cost thousands of CPU cycles.
+- A context switch has costs beyond saving registers: scheduler work, cache and TLB effects, and lost locality. The cost varies widely with hardware, kernel, address-space changes and workload; there is no single cycle count that applies to every switch.
 - That may not seem large in isolation.
 - But consider a server handling thousands of threads that frequently block and wake.
 - Each time a thread blocks on I/O, the scheduler must run another thread.
 - Each time the I/O completes, the scheduler must wake the blocked thread.
 
-The system may perform **millions of context switches per second**.
+Under sufficiently high concurrency and wake-up rates, a system can perform very large numbers of context switches. The actual rate depends on workload, blocking behaviour, scheduler policy and hardware; millions per second is not a default consequence of having many threads.
 
 At that point the CPU begins to spend a measurable fraction of its time doing nothing but switching contexts.
 
@@ -450,6 +564,31 @@ At that point the CPU begins to spend a measurable fraction of its time doing no
 ---
 
 ### A Simplified Timeline
+
+```text
+Thread A running
+      │
+      ▼
+Thread A blocks on I/O
+      │
+      ▼
+Scheduler switches
+      │
+      ▼
+Thread B running
+      │
+      ▼
+Thread B blocks
+      │
+      ▼
+Scheduler switches
+      │
+      ▼
+Thread C running
+```
+
+
+
 
 As the number of threads increases, this pattern becomes more frequent.
 
@@ -552,12 +691,26 @@ To understand how scalable systems evolved beyond threads, we must first look cl
 
 In the traditional programming model, reading data from a network socket is done using a system call such as:
 
+```text
+read(socket)
+```
+
+
+
 If data is already available in the socket buffer, the kernel copies the data into the application's memory and returns immediately.
 
 - But if the socket buffer is empty, the kernel has nothing to return.
 - In a blocking I/O model, the kernel simply **puts the calling thread to sleep**.
 
 This behavior is convenient for programmers. The code appears simple and sequential.
+
+```text
+request = read(socket)
+process(request)
+write(response)
+```
+
+
 
 But beneath this simplicity lies an important mechanism inside the operating system.
 
@@ -601,7 +754,7 @@ I/O multiplexing allows a program to monitor many file descriptors at once and w
 
 - Instead of blocking on a single socket, the program blocks on a **set of sockets**.
 
-The operating system provides mechanisms that allow this monitoring to happen efficiently.
+The operating system provides mechanisms for waiting on readiness or completion events. `select`, `poll`, `epoll`, kqueue and IOCP differ in API and scaling characteristics; they are not interchangeable implementations of one mechanism.
 
 - The earliest mechanisms were the select() and poll() system calls.
 
@@ -613,12 +766,28 @@ The select() system call was one of the earliest mechanisms for monitoring multi
 
 Conceptually, select() works like this:
 
+```text
+select(read_set, write_set, timeout)
+```
+
+
+
 - The application provides a set of sockets it wants to monitor.
 - The kernel examines those sockets and blocks until one or more becomes ready.
 - When data arrives on any socket, the call returns and indicates which sockets are ready for reading or writing.
 - This allows a single thread to manage many connections.
 
 A simplified server loop might look like this:
+
+```text
+while true:
+    ready_sockets = select(sockets)
+
+    for socket in ready_sockets:
+        handle(socket)
+```
+
+
 
 At first glance this appears to solve the thread explosion problem.
 
@@ -629,6 +798,12 @@ At first glance this appears to solve the thread explosion problem.
 - This means the cost of the operation grows linearly with the number of connections.
 
 This complexity is often described as:
+
+```text
+O(n)
+```
+
+
 
 where nis the number of monitored sockets.
 
@@ -662,10 +837,23 @@ Linux introduced a mechanism called **epoll** designed specifically to handle la
 
 Internally, epoll maintains two important data structures.
 
+```text
+Registered sockets   → Red-black tree
+Ready events         → Ready list
+```
+
+
+
 - When the application registers a socket with epoll, the kernel inserts it into a red-black tree that tracks all monitored descriptors.
 - When activity occurs on a socket, the kernel places that socket into a **ready list**.
 
 Later, when the application calls:
+
+```text
+epoll_wait()
+```
+
+
 
 - the kernel returns the sockets that are currently in the ready list.
 
@@ -682,6 +870,40 @@ The critical difference between epoll and earlier mechanisms is that the kernel 
 
 ### Visualizing epoll
 
+```text
+Registered sockets
+
+socket1
+socket2
+socket3
+socket4
+socket5
+socket6
+socket7
+
+       │
+       │ activity
+       ▼
+
+Ready list
+
+socket3
+socket7
+```
+
+
+
+```text
+Registered sockets: socket1 socket2 socket3 socket4 socket5 socket6 socket7
+                                  │
+                                  │ activity
+                                  ▼
+Ready list:                    socket3 socket7
+
+epoll_wait() returns ready events rather than asking the application
+to process every registered socket on each wake-up.
+```
+
 When epoll\_wait() is called, only socket3 and socket7 are returned. The other sockets require no processing.
 
 ---
@@ -693,6 +915,17 @@ Once epoll and similar mechanisms became available, a new architecture began to 
 - Instead of creating thousands of threads, servers could run a small number of threads that monitored many sockets simultaneously.
 
 The core structure of such a server looked like this:
+
+```text
+while true:
+
+    events = epoll_wait()
+
+    for event in events:
+        handle(event)
+```
+
+
 
 - This pattern became known as the **event loop**.
 - The server sleeps until something interesting happens.
@@ -732,6 +965,17 @@ Once mechanisms like epoll became available, a new style of server architecture 
 
 The core of this architecture is extremely simple.
 
+```text
+while true:
+
+    events = epoll_wait()
+
+    for event in events:
+        handle(event)
+```
+
+
+
 - This loop waits for activity on any monitored socket.
 - When an event occurs, such as data arriving on a connection, the loop wakes up and processes the event.
 - After handling the event, the loop returns to waiting.
@@ -742,11 +986,26 @@ The core of this architecture is extremely simple.
 
 ### Visualizing the Event Loop
 
-- A single thread can monitor thousands of sockets.
+```text
+                 Event Loop
+                     │
+                 epoll_wait()
+                     │
+             ┌───────┼─────────┐
+             │       │         │
+          socket1  socket2   socket3
+             │       │         │
+          clientA  clientB   clientC
+```
+
+
+
+
+- A single event-loop thread can monitor many sockets, provided callbacks do not block and the work per event remains bounded.
 - Most of the time the thread is asleep inside epoll\_wait().
 - When events occur, the loop wakes and processes them.
 
-This model dramatically reduces the number of threads required to handle large numbers of connections.
+This model can dramatically reduce the number of threads required for workloads dominated by many mostly-idle connections. It does not eliminate the need for threads to run CPU work or isolate blocking operations.
 
 - Instead of thousands of threads, a server may run only a handful.
 
@@ -767,6 +1026,23 @@ Although these systems differ in purpose, they share a similar structural patter
 
 A simplified event-driven server might look like this:
 
+```text
+while true:
+
+    events = epoll_wait()
+
+    for event in events:
+
+        if event.type == READ:
+            data = read(event.socket)
+            process(data)
+
+        if event.type == WRITE:
+            write(event.socket)
+```
+
+
+
 - Each iteration of the loop processes whatever events have occurred.
 - Connections remain open and idle until activity appears.
 
@@ -784,6 +1060,14 @@ In a traditional thread-based program, the flow of execution is straightforward.
 
 A request handler might look like this:
 
+```text
+request = read(socket)
+data = query_database(request)
+write(socket, data)
+```
+
+
+
 - The program reads like a story.
 - First read the request.
 - Then query the database.
@@ -794,6 +1078,21 @@ In an event-driven system, the same logic must be broken into pieces.
 - Instead of blocking operations, the program registers callbacks that execute when events occur.
 
 The flow now looks something like this:
+
+```text
+on_socket_read():
+    parse_request()
+    query_database_async()
+
+on_database_response():
+    prepare_response()
+    send_response_async()
+
+on_socket_write_ready():
+    write_response()
+```
+
+
 
 - The sequential story has been fragmented into multiple event handlers.
 - Understanding the full flow requires mentally connecting these pieces.
@@ -807,6 +1106,21 @@ The flow now looks something like this:
 *Callback hell arises when asynchronous logic becomes deeply nested.*
 
 Consider an example involving multiple asynchronous operations.
+
+```text
+read_request(socket, function(request):
+
+    query_database(request, function(data):
+
+        call_remote_service(data, function(result):
+
+            write_response(socket, result)
+        )
+    )
+)
+```
+
+
 
 - Each asynchronous step introduces another level of callbacks.
 - The resulting code becomes harder to read, harder to maintain, and harder to reason about.
@@ -822,6 +1136,15 @@ Consider an example involving multiple asynchronous operations.
 *Developers wanted the efficiency of event-driven systems, but they also wanted the clarity of sequential code.*
 
 Ideally, a program would look like this:
+
+```text
+request = await read(socket)
+data = await query_database(request)
+response = await call_service(data)
+await write(socket, response)
+```
+
+
 
 - The code reads sequentially.
 - But the underlying operations remain asynchronous.
@@ -876,7 +1199,31 @@ By the time event-driven servers became common, a new tension had emerged in sof
 
 A simple request flow that once looked like this:
 
+```text
+request = read(socket)
+data = query_database(request)
+response = call_service(data)
+write(socket, response)
+```
+
+
+
 now had to be expressed through a series of asynchronous callbacks.
+
+```text
+read(socket, function(request):
+
+    query_database(request, function(data):
+
+        call_service(data, function(response):
+
+            write(socket, response)
+        )
+    )
+)
+```
+
+
 
 This style of programming quickly became difficult to maintain.
 
@@ -899,10 +1246,24 @@ The first attempt to solve this problem introduced abstractions called **futures
 
 Conceptually, it looks like this:
 
+```text
+future = query_database_async(request)
+```
+
+
+
 - The program can continue executing while the database query runs in the background.
 - When the result becomes available, the future is fulfilled.
 
 Callbacks can be attached to the future:
+
+```text
+future.then(function(result):
+    process(result)
+)
+```
+
+
 
 - Promises are closely related.
 - A promise represents the mechanism used to fulfill a future.
@@ -924,6 +1285,18 @@ Modern languages introduced two keywords that fundamentally changed asynchronous
 
 These constructs allow developers to write code that appears sequential while executing asynchronously.
 
+```text
+async function handle_request(socket):
+
+    request = await read(socket)
+    data = await query_database(request)
+    response = await call_service(data)
+
+    await write(socket, response)
+```
+
+
+
 For example:
 
 - The code reads exactly like a traditional blocking program.
@@ -936,6 +1309,46 @@ For example:
 ---
 
 ### Visualizing Suspension
+
+```text
+Task begins
+   │
+   ▼
+read(socket)
+   │
+   ▼
+await
+   │
+Task suspended
+   │
+Event loop continues
+   │
+   ▼
+socket ready
+   │
+Task resumes
+```
+
+
+
+```text
+Task begins
+    │
+    ▼
+read(socket)
+    │
+    ▼
+  await
+    │
+    ▼
+Task suspended ───────► Event loop runs other tasks
+    │
+    ▼
+socket becomes ready
+    │
+    ▼
+Task resumes
+```
 
 - During the suspension period, the thread is free to execute other tasks.
 - This dramatically improves resource utilization.
@@ -953,7 +1366,41 @@ Behind the scenes, asynchronous functions are transformed into **state machines*
 
 Consider a simple asynchronous function.
 
+```text
+async function example():
+
+    a = await step1()
+    b = await step2(a)
+
+    return b
+```
+
+
+
 The compiler transforms this function into something conceptually similar to the following:
+
+```text
+state = 0
+
+function resume():
+
+    if state == 0:
+        start step1()
+        state = 1
+        return
+
+    if state == 1:
+        a = step1_result
+        start step2(a)
+        state = 2
+        return
+
+    if state == 2:
+        b = step2_result
+        return b
+```
+
+
 
 - Each stage of the function becomes a state.
 - When an awaited operation completes, the runtime resumes the function at the appropriate state.
@@ -986,6 +1433,21 @@ Because tasks are so lightweight, a runtime can manage **millions of tasks** con
 
 ### Tasks vs Threads
 
+```text
+Traditional model
+
+Request → Thread
+Request → Thread
+Request → Thread
+
+
+Async runtime model
+
+Requests → Tasks → Runtime Scheduler → Few OS Threads
+```
+
+
+
 ***This shift from kernel-managed threads to runtime-managed tasks represents one of the most important developments in modern software systems.***
 
 ---
@@ -996,8 +1458,7 @@ Async runtimes fundamentally change how concurrency is expressed in software.
 
 - Instead of relying entirely on the operating system scheduler, the runtime takes responsibility for managing large numbers of tasks.
 - This allows the runtime to implement scheduling strategies optimized for I/O-bound workloads.
-- Context switching becomes far cheaper.
-- Memory usage becomes dramatically smaller.
+- Task switching can avoid some kernel-thread overhead, and task stacks/metadata can be smaller than one OS thread per connection. Actual memory use depends on runtime stack growth, task state and workload.
 - Concurrency scales far beyond what thread-per-request architectures could achieve.
 
 But this shift introduces another important layer in the system.
@@ -1057,6 +1518,24 @@ The operating system sees only a small number of threads.
 
 This architecture looks roughly like this:
 
+```text
+Requests
+   │
+   ▼
+Async Tasks (thousands or millions)
+   │
+   ▼
+Runtime Scheduler
+   │
+   ▼
+Small Thread Pool
+   │
+   ▼
+CPU cores
+```
+
+
+
 The runtime scheduler decides which tasks run on which threads.
 
 This dramatically reduces the overhead associated with kernel scheduling.
@@ -1094,6 +1573,14 @@ The move from kernel threads to runtime tasks enables what is often called **lig
 - Tasks require far less memory than threads.
 - Instead of allocating megabytes of stack space, tasks often start with very small stacks that grow dynamically when needed.
 
+```text
+Java thread       ~1 MB stack
+Linux pthread     ~8 MB stack
+Go goroutine      ~2 KB initial stack
+```
+
+
+
 For example:
 
 - This difference is dramatic.
@@ -1102,7 +1589,7 @@ For example:
 - Switching between tasks does not require entering the kernel.
 - Instead, the runtime simply updates its internal data structures and resumes another task.
 
-This is often referred to as a ***user-space context switch***, which is ***far cheaper than a kernel context switch***.
+This is often called a user-space task switch. It can avoid some kernel scheduling work, but its cost depends on the runtime, task state, stack strategy, synchronization and whether the task actually blocks in the kernel.
 
 ---
 
@@ -1114,10 +1601,18 @@ One of the clearest examples of runtime scheduling is the Go runtime.
 
 - Go was designed from the beginning around the idea of lightweight concurrency.
 - Instead of threads, Go programs create **goroutines**.
-- Goroutines are extremely lightweight tasks managed by the Go runtime.
+- Goroutines are lightweight execution units managed by the Go runtime and multiplexed over OS threads.
 - Internally, the Go scheduler uses a model known as **G-M-P scheduling**.
 
 The components are:
+
+```text
+G = Goroutine
+M = Machine (OS thread)
+P = Processor (scheduler context)
+```
+
+
 
 - This naming may appear unusual, but the structure is elegant.
 - Each processor (P) maintains a queue of runnable goroutines.
@@ -1125,19 +1620,61 @@ The components are:
 
 The relationship looks roughly like this:
 
-When a goroutine blocks on I/O, the runtime suspends it and schedules another goroutine from the queue.
+```text
+                 CPU Core
+                     │
+                     M
+                 (OS thread)
+                     │
+                     P
+              (scheduler context)
+                     │
+              ┌──────┼──────┐
+              │      │      │
+             G1     G2     G3
+                  G = goroutine
+```
+
+
+
+
+When a goroutine performs supported network I/O, the runtime can park it and schedule another goroutine. Blocking system calls and cgo can involve different runtime paths and may require another OS thread.
 
 ---
 
 ### Work Stealing
 
+```text
+P1 → G1 G2 G3
+P2 → G4 G5
+P3 → G6
+P4 → (empty)
+
+P4 has no local work, so it may steal G3 from P1.
+```
+
 To efficiently utilize multiple CPU cores, many runtimes implement a scheduling strategy called **work stealing**.
 
 - In a work-stealing scheduler, each processor maintains its own queue of tasks.
 
+```text
+P1 → G1 G2 G3
+P2 → G4 G5
+P3 → G6
+P4 → (empty)
+```
+
+
+
 For example:
 
 If a processor runs out of tasks, it steals work from another processor's queue.
+
+```text
+P4 steals G3 from P1
+```
+
+
 
 This approach has two important benefits.
 
@@ -1158,6 +1695,24 @@ Runtime schedulers must also integrate with operating system I/O mechanisms such
 - When the kernel reports that the socket is ready, the runtime marks the goroutine as runnable and places it back into a scheduling queue.
 
 Conceptually the process looks like this:
+
+```text
+goroutine calls read
+        │
+        ▼
+runtime registers socket with epoll
+        │
+        ▼
+goroutine suspended
+        │
+        ▼
+event loop detects readiness
+        │
+        ▼
+goroutine scheduled again
+```
+
+
 
 This allows thousands or millions of goroutines to wait for I/O without consuming threads.
 
@@ -1199,12 +1754,24 @@ To understand how scalable systems behave, we must first examine how data actual
 - When a client sends a request to a server, the request arrives as a packet on the network interface card, or **NIC**.
 - The NIC is specialized hardware responsible for receiving and transmitting network packets.
 - Instead of copying packet data byte by byte through the CPU, modern NICs use a technique called **Direct Memory Access (DMA)**.
-- With DMA, the NIC writes incoming packets directly into main memory.
+- With DMA, the NIC transfers packet data to memory buffers prepared by the driver, without the CPU copying every byte. The exact path depends on the NIC, driver, IOMMU and receive architecture.
+
+```text
+Network
+   │
+   ▼
+NIC receives packet
+   │
+   ▼
+DMA transfers packet to RAM
+```
+
+
 
 - This approach avoids wasting CPU cycles on copying network data.
 - Once the packet has been written into memory, the NIC must notify the CPU that new data has arrived.
-- It does this by raising a **hardware interrupt**.
-- An interrupt is essentially a signal that temporarily pauses the current CPU activity and transfers control to a piece of code inside the operating system kernel.
+- It can notify the CPU using interrupts (often MSI-X); under load, Linux drivers commonly use interrupt mitigation and NAPI polling to process batches of packets.
+- An interrupt causes the CPU to enter an interrupt-handling path in the kernel. It does not necessarily mean the entire current task is simply paused and later resumed with no other scheduling or batching effects.
 - The CPU stops what it is doing and begins executing the kernel’s interrupt handler.
 
 ---
@@ -1212,6 +1779,25 @@ To understand how scalable systems behave, we must first examine how data actual
 ### 7.2. The Kernel Network Stack
 
 Once the interrupt handler runs, the operating system begins processing the packet.
+
+```text
+NIC
+ │
+ ▼
+DMA → memory
+ │
+ ▼
+Interrupt / driver receive processing
+ │
+ ▼
+Kernel networking stack
+ │
+ ▼
+Socket receive buffer
+ │
+ ▼
+Application notified of readiness
+```
 
 - The packet travels through several layers of the kernel networking stack.
 
@@ -1225,6 +1811,24 @@ This typically includes:
 
 Eventually, the payload of the packet is placed into the **socket receive buffer** associated with the application.
 
+```text
+NIC
+ │
+ ▼
+DMA → Memory
+ │
+ ▼
+Interrupt
+ │
+ ▼
+Kernel networking stack
+ │
+ ▼
+Socket receive buffer
+```
+
+
+
 At this point the application can finally read the data.
 
 - But the kernel still needs to notify the application that the socket is ready.
@@ -1237,6 +1841,51 @@ At this point the application can finally read the data.
 ### 7.3. The Full Life of a Request
 
 Now we can follow the complete journey of a request through the system.
+
+```text
+Client
+   │
+   ▼
+Internet
+   │
+   ▼
+Network Interface Card (NIC)
+   │
+   ▼
+DMA transfer to memory
+   │
+   ▼
+Hardware interrupt
+   │
+   ▼
+Kernel networking stack
+   │
+   ▼
+Socket receive buffer
+   │
+   ▼
+epoll notification
+   │
+   ▼
+Runtime scheduler
+   │
+   ▼
+Application code
+   │
+   ▼
+Response generated
+   │
+   ▼
+Kernel transmit path
+   │
+   ▼
+NIC sends packet
+   │
+   ▼
+Client receives response
+```
+
+
 
 This entire process may take only a few milliseconds.
 
@@ -1262,6 +1911,12 @@ Even inside the CPU itself, latency plays an important role.
 
 An instruction may pass through several stages:
 
+```text
+fetch → decode → execute → memory access → write back
+```
+
+
+
 - These pipelines allow the CPU to keep many instructions in flight at once.
 - But pipelines can stall.
 - If an instruction depends on data that has not yet arrived from memory, the CPU must pause until the data becomes available.
@@ -1269,6 +1924,16 @@ An instruction may pass through several stages:
 - Memory latency is therefore extremely important.
 
 Consider the approximate latency differences again:
+
+```text
+L1 cache      ~4 cycles
+L2 cache      ~12 cycles
+L3 cache      ~40 cycles
+RAM           ~200 cycles
+Network       millions of cycles
+```
+
+
 
 - When software waits on network operations, the CPU cannot simply sit idle.
 - Instead, scalable systems attempt to hide this latency by allowing other tasks to run while one task waits.
@@ -1280,9 +1945,22 @@ Consider the approximate latency differences again:
 
 Modern servers often contain multiple CPU sockets.
 
+```text
+CPU A ─────► Local memory (lower access latency)
+  │
+  └────────► Remote memory (higher access latency)
+```
+
 - Each socket has its own memory controller and local memory region.
 - This architecture is known as **NUMA**, or Non-Uniform Memory Access.
 - In NUMA systems, accessing memory attached to the local CPU is faster than accessing memory attached to another CPU.
+
+```text
+CPU A → local memory (fast)
+CPU A → remote memory (slower)
+```
+
+
 
 - As systems scale to many cores and multiple sockets, memory locality becomes increasingly important.
 - High-performance runtimes often attempt to keep tasks running on the same CPU where their data resides.
@@ -1295,10 +1973,36 @@ Modern servers often contain multiple CPU sockets.
 
 Another important hardware constraint arises from CPU caches.
 
+```text
+Core 1 writes shared cache line
+          │
+          ▼
+Cache line ownership / invalidation
+on Core 2
+          │
+          ▼
+Core 2 requests and reads the line
+          │
+          ▼
+Cache line ownership moves
+```
+
 - Each CPU core maintains its own caches.
 - When multiple cores modify the same memory location, the cache coherence protocol must ensure that all cores see consistent data.
 
 This can cause **cache line bouncing**.
+
+```text
+Core 1 modifies memory
+   │
+Cache line invalidated on Core 2
+   │
+Core 2 reads memory
+   │
+Cache line moves to Core 2
+```
+
+
 
 Frequent cache line movement between cores can dramatically slow down performance.
 
@@ -1351,11 +2055,38 @@ In other words, threads became the **execution substrate**, while higher-level a
 
 One of the most common ways threads appear in modern systems is through **thread pools**.
 
+```text
+Incoming tasks
+      │
+      ▼
+  Task queue
+      │
+  ┌───┼───┐
+  ▼   ▼   ▼
+ T1  T2  T3
+(worker threads)
+```
+
 - A thread pool is simply a fixed set of worker threads that execute tasks submitted by the application.
 - Instead of creating new threads for each request, tasks are placed into a queue.
 - Worker threads repeatedly take tasks from the queue and execute them.
 
 Conceptually, it looks like this:
+
+```text
+Incoming Tasks
+      │
+      ▼
+Task Queue
+      │
+ ┌────┼────┐
+ │    │    │
+ ▼    ▼    ▼
+Thread Thread Thread
+  1      2      3
+```
+
+
 
 This approach avoids the overhead of constantly creating and destroying threads.
 
@@ -1386,6 +2117,21 @@ In these cases, async runtimes often offload the work to **dedicated thread pool
 
 The pattern typically looks like this:
 
+```text
+Async Task
+    │
+    ▼
+Blocking Operation
+    │
+    ▼
+Thread Pool
+    │
+    ▼
+Result returned to async runtime
+```
+
+
+
 The runtime temporarily delegates the blocking work to a background thread pool.
 
 Once the operation completes, the task is resumed.
@@ -1397,6 +2143,7 @@ This hybrid approach allows async systems to interact with blocking APIs without
 ### 8.4. Thread Explosion in Microservices
 
 Despite the availability of async runtimes, many modern systems still accumulate large numbers of threads.
+
 
 This often happens unintentionally.
 
@@ -1415,9 +2162,27 @@ Each subsystem may introduce its own thread pools.
 
 The architecture may evolve into something like this:
 
+```text
+Request thread
+      │
+      ▼
+Database thread pool
+      │
+      ▼
+Retry executor
+      │
+      ▼
+Circuit-breaker monitoring thread
+      │
+      ▼
+Logging thread
+```
+
+
+
 - Individually, each of these components appears reasonable.
 - But when combined, they can lead to an explosion of threads inside a single service.
-- A system handling a few thousand requests might accidentally create tens of thousands of threads across multiple pools.
+- A system handling a few thousand requests can accumulate a much larger number of threads if several independent pools and blocking boundaries are sized without a shared concurrency budget.
 - This situation reintroduces the same problems that early thread-based architectures faced.
 - Memory consumption increases.
 - Scheduler overhead grows.
@@ -1429,9 +2194,37 @@ The architecture may evolve into something like this:
 
 Circuit breakers are another example of how threads appear in modern architectures.
 
+```text
+Incoming request
+      │
+      ▼
+Circuit breaker
+      │
+      ▼
+Isolated thread pool
+      │
+      ▼
+Remote dependency
+```
+
 - Circuit breakers protect systems from cascading failures by monitoring downstream service behaviour.
 - When a dependency begins failing, the circuit breaker prevents additional requests from reaching that dependency.
 - Some implementations isolate calls using dedicated thread pools.
+
+```text
+Incoming Request
+      │
+      ▼
+Circuit Breaker
+      │
+      ▼
+Thread Pool for Downstream Service
+      │
+      ▼
+Remote Call
+```
+
+
 
 For example:
 
@@ -1445,6 +2238,19 @@ For example:
 
 In practice, most modern systems are **hybrid architectures**.
 
+```text
+                 Network requests
+                        │
+                        ▼
+                   Async runtime
+                     /      \
+                    ▼        ▼
+             Blocking work  CPU-heavy work
+                    │        │
+                    ▼        ▼
+               Thread pool  CPU workers
+```
+
 They combine several concurrency models:
 
 - async runtimes for I/O-bound work
@@ -1452,6 +2258,21 @@ They combine several concurrency models:
 - worker threads for CPU-bound tasks
 
 A simplified architecture might look like this:
+
+```text
+Network Requests
+       │
+       ▼
+Async Runtime
+       │
+ ┌─────┼─────┐
+ │           │
+ ▼           ▼
+Thread Pool  CPU Workers
+(blocking)   (heavy compute)
+```
+
+
 
 - This design allows each type of workload to be handled by the most appropriate mechanism.
 - I/O-bound tasks remain asynchronous.
@@ -1480,6 +2301,16 @@ Despite the efficiency advantages of event loops and async runtimes, a large por
 - Threads map closely to the **sequential mental model** that most developers are comfortable with.
 
 When a developer writes thread-based code, they can think about execution like a story.
+
+```text
+Receive request
+Validate input
+Call service
+Query database
+Return response
+```
+
+
 
 - This flow is **linear and continuous**.
 - Even if the thread is blocked during I/O, the mental model remains intact. The developer does not need to think about scheduling, resumption points, or event loops.
@@ -1511,6 +2342,15 @@ Another reason threads remain attractive is **debuggability**.
 - Thread-based code preserves a straightforward call stack.
 
 When something fails, the stack trace directly reflects the execution path.
+
+```text
+handleRequest()
+  -> validateUser()
+  -> fetchOrders()
+  -> executeQuery()
+```
+
+
 
 - The stack itself becomes a **timeline of the request**.
 - Async systems, in contrast, often fragment this timeline across callbacks, futures, or await points.
@@ -1575,6 +2415,12 @@ Async programming changes the fundamental contract between the developer and the
 
 In a thread-based system, the developer writes code assuming:
 
+```text
+The program executes sequentially.
+```
+
+
+
 - In an async system, that assumption is no longer fully true.
 - Execution becomes **fragmented**.
 - The runtime may suspend execution at any await point and resume it later.
@@ -1589,6 +2435,12 @@ In a thread-based system, the developer writes code assuming:
 The first cognitive challenge is **non-linear execution**.
 
 Consider a simple async workflow.
+
+```text
+request -> database -> external API -> response
+```
+
+
 
 In a synchronous program, this is straightforward.
 
@@ -1741,6 +2593,29 @@ Traditional networking stacks require packets to pass through multiple layers in
 
 The typical path looks like this:
 
+```text
+NIC
+ │
+ ▼
+Kernel networking stack
+ │
+ ▼
+Socket buffers
+ │
+ ▼
+Application
+```
+
+
+
+```text
+Traditional path:
+NIC → Kernel networking stack → Socket buffers → Application
+
+Kernel-bypass path:
+NIC → User-space packet-processing application
+```
+
 - Each transition between user space and kernel space involves system calls, memory copies, and context switches.
 - For extremely high-performance systems, these overheads can become significant.
 - To address this problem, engineers began exploring **kernel bypass networking**.
@@ -1748,6 +2623,15 @@ The typical path looks like this:
 - In this model, the application itself manages packet buffers and network queues.
 
 The packet path becomes shorter:
+
+```text
+NIC
+ │
+ ▼
+User space application
+```
+
+
 
 - This eliminates many kernel overheads and can dramatically increase throughput.
 
@@ -1772,6 +2656,24 @@ Another important development is **io\_uring**, a modern Linux interface designe
 
 - Instead of issuing individual system calls, applications submit I/O requests through a shared memory queue.
 - The kernel processes these requests asynchronously and places completion events into another queue.
+
+```text
+Application submits request
+      │
+      ▼
+Submission Queue
+      │
+      ▼
+Kernel processes I/O
+      │
+      ▼
+Completion Queue
+      │
+      ▼
+Application reads result
+```
+
+
 
 Conceptually:
 
@@ -1953,13 +2855,352 @@ But the underlying principle will remain the same.
 
 ## 12.1. The Evolution of Scalable Concurrency
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFIv8If9VOmqg/article-inline_image-shrink_1000_1488/B56Zzc7yzXHkAU-/0/1773233195971?e=1797465600&v=beta&t=tgkKa3njTXZFDuj6lxbGEvwJkKHFZAIRhu0f46UHT8k)
+```text
+                   The Evolution of Scalable Concurrency
+
+
+                ┌────────────────────────────────────────┐
+                │        Early Server Model           │
+                │                                     │
+                │      Request → Thread               │
+                │      Request → Thread               │
+                │      Request → Thread               │
+                │                                     │
+                │  Problem:                           │
+                │  • Large stacks (1MB–8MB each)      │
+                │  • Scheduler overhead               │
+                │  • Context switching                │
+                │  • Memory explosion                 │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │        I/O Multiplexing             │
+                │                                     │
+                │  select() / poll()                  │
+                │                                     │
+                │      Single thread watches          │
+                │      many sockets                   │
+                │                                     │
+                │  Problem:                           │
+                │  O(n) scanning of descriptors       │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │            epoll / kqueue           │
+                │                                     │
+                │     Kernel tracks active events     │
+                │                                     │
+                │     Application waits in            │
+                │     event loop                      │
+                │                                     │
+                │     while true:                     │
+                │         events = epoll_wait()       │
+                │         handle(events)              │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │        Event Driven Servers         │
+                │                                     │
+                │        Nginx                        │
+                │        Redis                        │
+                │        Node.js                      │
+                │                                     │
+                │  Problem:                           │
+                │  Callback Hell                      │
+                │  Complex control flow               │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │        Async Programming            │
+                │                                     │
+                │         async / await               │
+                │                                     │
+                │  Sequential code on top of          │
+                │  event-driven state machines        │
+                │                                     │
+                │  Tasks suspend instead of           │
+                │  blocking threads                   │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │        Runtime Scheduling           │
+                │                                     │
+                │      Lightweight Tasks              │
+                │                                     │
+                │      Go goroutines                  │
+                │      Rust async tasks               │
+                │      Erlang processes               │
+                │                                     │
+                │      Work-stealing schedulers       │
+                └────────────────────────────────────────┘
+                                   │
+                                   │
+                                   ▼
+
+
+                ┌────────────────────────────────────────┐
+                │        Modern Scalable Systems      │
+                │                                     │
+                │  Millions of tasks                  │
+                │  Small thread pools                 │
+                │  Event-driven I/O                   │
+                │  Runtime schedulers                 │
+                │                                     │
+                │  Example systems:                   │
+                │  Kafka, Envoy, Redis, Go services   │
+                └────────────────────────────────────────┘
+
+
+                         Core Insight
+
+        Scalable systems succeed when software abstractions
+        align with the physics of the machine.
+
+
+                        WAITING DOMINATES
+```
+
+
+
+![Diagram accompanying 12.1. The Evolution of Scalable Concurrency](/images/articles/the-shape-of-scalable-software-threads-event-loops-async-runtimes-and-th/image-006.webp)
+
+```text
+                    The Evolution of Scalable Concurrency
+
+       ┌────────────────────────────────────────────────────┐
+       │ Early Server Model                                 │
+       │ Request → Thread                                   │
+       │ Request → Thread                                   │
+       │ Request → Thread                                   │
+       │ Problem: large stacks, scheduler overhead,         │
+       │ context switching and memory pressure              │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ I/O Multiplexing                                    │
+       │ select() / poll()                                   │
+       │ One thread watches many sockets                     │
+       │ Limitation: O(n) descriptor scanning                │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ epoll / kqueue                                      │
+       │ Kernel tracks readiness events                      │
+       │ Application waits in an event loop                 │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ Event-driven servers                                │
+       │ Nginx / Redis / Node.js                             │
+       │ Trade-off: callbacks and fragmented control flow    │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ Async programming                                   │
+       │ async / await over resumable state machines         │
+       │ Tasks suspend rather than occupy a thread           │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ Runtime scheduling                                  │
+       │ Go goroutines / Rust async tasks / Erlang processes │
+       │ Lightweight tasks and work-stealing schedulers      │
+       └────────────────────────────────────────────────────┘
+                              │
+                              ▼
+       ┌────────────────────────────────────────────────────┐
+       │ Modern scalable systems                             │
+       │ Event-driven I/O, runtime schedulers, bounded pools  │
+       │ Examples: Kafka, Envoy, Redis, Go services           │
+       └────────────────────────────────────────────────────┘
+
+       Core insight: align software abstractions with the
+       physical constraints of the machine.
+```
 
 ---
 
 ## 12.2. The Life of a Request
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFfQATI8IznCQ/article-inline_image-shrink_1500_2232/B56Zzc8OstHMAU-/0/1773233308156?e=1797465600&v=beta&t=sVZX8DRjei0uq6HSsXAbTDafssVHz-7Mjv9OwIi_fgA)
+```text
+              The Life of a Request
+
+
+Client Request
+      │
+      ▼
+┌────────────────────────┐
+│      Network         │
+│   (Internet / LAN)   │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Network Card (NIC)   │
+│                      │
+│ Receives packet      │
+│ DMA → writes to RAM  │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Hardware Interrupt   │
+│                      │
+│ NIC notifies CPU     │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│   Kernel Network     │
+│        Stack         │
+│                      │
+│ TCP/IP processing    │
+│ connection tracking  │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│   Socket Buffer      │
+│                      │
+│ packet payload stored│
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│    epoll              │
+│                      │
+│ socket marked ready  │
+│ event added to queue │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Runtime Scheduler    │
+│                      │
+│ task becomes runnable│
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│   Application Code   │
+│                      │
+│ request processed    │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│    Response Write    │
+│                      │
+│ data sent to kernel  │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│     NIC Transmit     │
+│                      │
+│ packet sent to client│
+└────────────────────────┘
+      │
+      ▼
+Client receives response
+```
+
+
+
+![Diagram accompanying 12.2. The Life of a Request](/images/articles/the-shape-of-scalable-software-threads-event-loops-async-runtimes-and-th/image-007.webp)
+
+```text
+Client request
+      │
+      ▼
+┌────────────────────────┐
+│ Network (Internet/LAN) │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Network card (NIC)     │
+│ Receives packet        │
+│ DMA transfers to RAM   │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Hardware notification  │
+│ Interrupt / NAPI poll  │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Kernel network stack   │
+│ TCP/IP processing      │
+│ Connection tracking    │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Socket receive buffer  │
+│ Payload becomes ready  │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ epoll readiness event  │
+│ Socket marked ready    │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Runtime scheduler      │
+│ Task becomes runnable │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Application code       │
+│ Request is processed   │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ Response write         │
+│ Data sent to kernel    │
+└────────────────────────┘
+      │
+      ▼
+┌────────────────────────┐
+│ NIC transmit           │
+│ Packet sent to client  │
+└────────────────────────┘
+      │
+      ▼
+Client receives response
+```
 
 ---
 
@@ -1969,7 +3210,111 @@ But the underlying principle will remain the same.
 
 This diagram illustrates the three major concurrency models that have appeared over the evolution of scalable systems.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHjCq0E-7KQnw/article-inline_image-shrink_1000_1488/B56Zzci1.RHcAU-/0/1773226653628?e=1797465600&v=beta&t=AXKeCRE69YfPwEG8TA7J4K4Dghc7p0zRAh3xVs_p1Lg)
+```text
+                Concurrency Models Compared
+
+
+1. Thread-per-Request Model
+────────────────────────────────────────────
+
+Request 1 ──────► Thread 1 ──────► CPU
+Request 2 ──────► Thread 2 ──────► CPU
+Request 3 ──────► Thread 3 ──────► CPU
+Request 4 ──────► Thread 4 ──────► CPU
+Request 5 ──────► Thread 5 ──────► CPU
+
+Problems:
+• Large stack memory per thread
+• Context switching overhead
+• Kernel scheduler contention
+• Poor scalability at large concurrency
+
+
+
+2. Event Loop Model
+────────────────────────────────────────────
+
+           Single Thread
+                │
+                ▼
+         Event Loop
+      (epoll / kqueue)
+                │
+        ┌───────┼─────────┐
+        │       │        │
+      Socket  Socket   Socket
+        1        2        3
+
+Advantages:
+• One thread handles many connections
+• Minimal context switching
+• Efficient I/O waiting
+
+Tradeoff:
+• Callback-driven programming
+• Fragmented control flow
+
+
+
+3. Async Runtime Model
+────────────────────────────────────────────
+
+Requests
+   │
+   ▼
+Async Tasks (thousands or millions)
+   │
+   ▼
+Runtime Scheduler
+   │
+ ┌─┼────────────────────────────┐
+ │              │             │
+ ▼              ▼             ▼
+Thread 1    Thread 2       Thread 3
+(OS threads shared by tasks)
+
+Advantages:
+• Lightweight tasks
+• Efficient I/O waiting
+• Scales to massive concurrency
+• Sequential-looking code (async/await)
+```
+
+
+
+![Diagram accompanying Thread-per-Request vs Event Loop vs Async Runtime](/images/articles/the-shape-of-scalable-software-threads-event-loops-async-runtimes-and-th/image-008.webp)
+
+```text
+1. Thread-per-request
+   Request 1 ──► Thread 1 ──► CPU
+   Request 2 ──► Thread 2 ──► CPU
+   Request 3 ──► Thread 3 ──► CPU
+   Cost: per-thread stack/state and kernel scheduling
+
+2. Event loop
+                 One thread
+                    │
+                    ▼
+                 Event loop
+              (epoll / kqueue)
+                /    |    \
+             Socket Socket Socket
+   Benefit: many connections can wait without one thread each
+   Trade-off: callbacks must not block; control flow can fragment
+
+3. Async runtime
+                Requests
+                    │
+                    ▼
+             Async tasks (many)
+                    │
+                    ▼
+             Runtime scheduler
+               /     |     \
+           OS thread OS thread OS thread
+   Benefit: tasks can suspend and resume over a bounded thread pool
+   Trade-off: runtime scheduling and task-state complexity
+```
 
 ---
 

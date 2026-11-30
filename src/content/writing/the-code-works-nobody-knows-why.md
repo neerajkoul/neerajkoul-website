@@ -1,32 +1,18 @@
 ---
 title: The Code Works. Nobody Knows Why.
-description: The Code Works. Nobody Knows…
+description: AI has made code cheap, but not understanding. Why software needs a living theory, independent checks, and engineering guardrails as agents write more of it.
 pubDate: '2026-10-17'
-category: Engineering Judgement
+category: "Engineering Judgement"
 readingTime: 30 min read
 featured: false
 status: published
 tags:
 - engineering-judgement
 cover: /images/writing/the-code-works-nobody-knows-why.svg
-sourceUrl: https://www.linkedin.com/pulse/code-works-nobody-knows-why-neeraj-koul-qfllc
-sourceImages:
-- https://media.licdn.com/mediaD5612AQEnjiwuL2KTFg
-- https://media.licdn.com/dms/image/v2/D5612AQETrzPBBcGsaw/article-inline_image-shrink_1500_2232/B56aFJUWHYIAAU-/0/1792231433129?e=1797465600&v=beta&t=9a9sI4TVqXF6WR5jRdCUY5ElI-iiwe5jvD-NrXMgjWs
-- https://media.licdn.com/dms/image/v2/D5612AQFcCbNHwVAFhA/article-inline_image-shrink_1500_2232/B56aFJVlzwHkAQ-/0/1792231759613?e=1797465600&v=beta&t=hL-xZKd0NhDYtO9em3vu0s1vFqy5BjfavTTXTfvw5I0
-- https://media.licdn.com/dms/image/v2/D5612AQEy8GMEGS_dSg/article-inline_image-shrink_1500_2232/B56aFJXSFMJwAQ-/0/1792232203368?e=1797465600&v=beta&t=EToNp8ZT59VWOfOeDoOmxnevtBiXForbK5qQf6Zora4
-- https://media.licdn.com/dms/image/v2/D5612AQGesNu9QF0aFw/article-inline_image-shrink_1500_2232/B56aFJYHOdHgAQ-/0/1792232420725?e=1797465600&v=beta&t=tk1IKMptNKkOaPLUCxo-ftz--l1KW_SqtobsGJ0wOWI
-- https://media.licdn.com/dms/image/v2/D5612AQGK7bVHpWKyuw/article-inline_image-shrink_1500_2232/B56aFJYfJmI4AQ-/0/1792232518774?e=1797465600&v=beta&t=WJTvWLwM1pdf7lRPOGWDgGaUd3c4_lw5ADxF3GNLG1g
-- https://media.licdn.com/dms/image/v2/D5612AQHmMwKmSHQ8IA/article-inline_image-shrink_1500_2232/B56aFJZVQUG4AQ-/0/1792232740357?e=1797465600&v=beta&t=y2dVGwUqBBti5lj6CXnJK4CVv3Mz77cFudyIMjGtK-k
-- https://media.licdn.com/dms/image/v2/D5612AQHiaj_LOD2zsw/article-inline_image-shrink_1500_2232/B56aFJa9vBKQAQ-/0/1792233168285?e=1797465600&v=beta&t=HH7Dn2bDomIX0eE6pfWX_kqYXeQDfZwDI2SJYhqMEOU
-- https://media.licdn.com/dms/image/v2/D5612AQGWDV7Kv-ltgw/article-inline_image-shrink_1500_2232/B56aFJboWtGcAQ-/0/1792233343513?e=1797465600&v=beta&t=Zy0YROk7O7um_yF5G04i8JGaGXNYiQt91jY5GPGcPgs
-- https://media.licdn.com/dms/image/v2/D5612AQGahCdY3buibA/article-inline_image-shrink_1500_2232/B56aFJdQ7jGcAQ-/0/1792233771222?e=1797465600&v=beta&t=LKgEwqarmHH0kf6PjJMcXlwCTURVaarDQWzB77imCFg
-- https://media.licdn.com/dms/image/v2/D5612AQGoMFgogR2QSA/article-inline_image-shrink_1500_2232/B56aFJeS9DKQAU-/0/1792234041639?e=1797465600&v=beta&t=dOr0IsY7A8t_Pa23rsycqYyCJ2i2YRXs01S3yzvZchA
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQEnjiwuL2KTFg)
-
-# [The Code Works. Nobody Knows Why.](https://www.linkedin.com/pulse/code-works-nobody-knows-why-neeraj-koul-qfllc)
+# The Code Works. Nobody Knows Why.
 
 ---
 
@@ -129,7 +115,7 @@ This essay makes one argument, in four steps:
 - The ticket closes.
 - Nothing changes. Nobody notices.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQETrzPBBcGsaw/article-inline_image-shrink_1500_2232/B56aFJUWHYIAAU-/0/1792231433129?e=1797465600&v=beta&t=9a9sI4TVqXF6WR5jRdCUY5ElI-iiwe5jvD-NrXMgjWs)
+![Diagram accompanying Three weeks later.](/images/articles/the-code-works-nobody-knows-why/image-003.webp)
 
 ---
 
@@ -190,7 +176,7 @@ Apply that to ***Riya***'s Monday.
 - The pull request contained code.
 - It did not contain the theory, which went something like this:
 
-![](https://media.licdn.com/dms/image/v2/D5612AQFcCbNHwVAFhA/article-inline_image-shrink_1500_2232/B56aFJVlzwHkAQ-/0/1792231759613?e=1797465600&v=beta&t=hL-xZKd0NhDYtO9em3vu0s1vFqy5BjfavTTXTfvw5I0)
+![Diagram accompanying 2. The code was fine. The theory was missing.](/images/articles/the-code-works-nobody-knows-why/image-004.webp)
 
 ***That theory existed.***
 
@@ -292,7 +278,7 @@ A diagnosis should make predictions. If this one is right, we'd expect to see mo
 
 Here's what 2024 to 2026 data shows, with the caveats it deserves.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQEy8GMEGS_dSg/article-inline_image-shrink_1500_2232/B56aFJXSFMJwAQ-/0/1792232203368?e=1797465600&v=beta&t=EToNp8ZT59VWOfOeDoOmxnevtBiXForbK5qQf6Zora4)
+![Diagram accompanying 3. What the numbers say](/images/articles/the-code-works-nobody-knows-why/image-005.webp)
 
 Two of these are worth a closer look, because they're fresh and they're about the same thing.
 
@@ -344,7 +330,7 @@ Picture a student who writes the exam, sits it, and then marks it.
 
 That's what we build when one agent writes the code, writes the tests and reports that all is well. So people need to stay in the mix. Not everywhere. In four places.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGesNu9QF0aFw/article-inline_image-shrink_1500_2232/B56aFJYHOdHgAQ-/0/1792232420725?e=1797465600&v=beta&t=tk1IKMptNKkOaPLUCxo-ftz--l1KW_SqtobsGJ0wOWI)
+![Diagram accompanying Marking your own homework](/images/articles/the-code-works-nobody-knows-why/image-006.webp)
 
 ## 1. Someone has to decide what must never happen.
 
@@ -367,7 +353,7 @@ Indian banks run on *maker-checker*: the person who keys in a transfer can't app
 
 When one agent writes both the code and its tests, *the maker is the checker, and the tests faithfully check the world the maker imagined.*
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGK7bVHpWKyuw/article-inline_image-shrink_1500_2232/B56aFJYfJmI4AQ-/0/1792232518774?e=1797465600&v=beta&t=WJTvWLwM1pdf7lRPOGWDgGaUd3c4_lw5ADxF3GNLG1g)
+![Diagram accompanying 2. Someone has to check work they didn't do.](/images/articles/the-code-works-nobody-knows-why/image-007.webp)
 
 This isn't only an AI problem.
 
@@ -409,7 +395,7 @@ And answering for something means controlling what it can do.
 
 Notice that both accounts of the AWS incident land on the same lesson. An instruction is not a control. A freeze typed into a chat is a request. A permission the agent doesn't hold is a boundary.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHmMwKmSHQ8IA/article-inline_image-shrink_1500_2232/B56aFJZVQUG4AQ-/0/1792232740357?e=1797465600&v=beta&t=y2dVGwUqBBti5lj6CXnJK4CVv3Mz77cFudyIMjGtK-k)
+![Diagram accompanying 4. Someone has to answer for it.](/images/articles/the-code-works-nobody-knows-why/image-008.webp)
 
 None of this means humans typing every line or reading every diff.
 
@@ -468,7 +454,7 @@ Safety engineering has a model for this, from the psychologist **James Reason:**
 - An incident gets through only when the holes in every slice line up.
 - Add slices, and they rarely do.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQHiaj_LOD2zsw/article-inline_image-shrink_1500_2232/B56aFJa9vBKQAQ-/0/1792233168285?e=1797465600&v=beta&t=HH7Dn2bDomIX0eE6pfWX_kqYXeQDfZwDI2SJYhqMEOU)
+![Diagram accompanying Layers, not a wall](/images/articles/the-code-works-nobody-knows-why/image-012.webp)
 
 Here are the guards, in the order a change travels. Each one notes which of the four places it serves.
 
@@ -482,8 +468,31 @@ Here are the guards, in the order a change travels. Each one notes which of the 
 
 Start a short file.
 
+
 - Five promises is plenty.
 - Each gets a reason and, eventually, a test.
+
+```text
+# Things that must never happen here (and why)
+
+1. A customer is charged twice for one order.
+   Why: gateway replies get lost after charging. We learnt this in
+        2019.
+   Rule: the idempotency key is the order ID. Never generate one per
+         attempt.
+   Test: tests/promises/test_payments.py
+
+2. A user sees another company's data.
+   Why: it's the whole business.
+   Rule: every query on customer data goes through the scoped
+         repository.
+   Test: tests/promises/test_tenancy.py
+
+3. A migration drops or rewrites data without a backup step.
+   ...
+```
+
+
 
 Now the part most teams miss.
 
@@ -514,7 +523,7 @@ Put those paths in a **CODEOWNERS** file. **GitHub** and **GitLab** will then re
 
 - Everything else gets a light review and ships, behind a feature flag where it makes sense.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGWDV7Kv-ltgw/article-inline_image-shrink_1500_2232/B56aFJboWtGcAQ-/0/1792233343513?e=1797465600&v=beta&t=Zy0YROk7O7um_yF5G04i8JGaGXNYiQt91jY5GPGcPgs)
+![Diagram accompanying Guard 2: Route each danger path to someone who holds its theory](/images/articles/the-code-works-nobody-knows-why/image-013.webp)
 
 ---
 
@@ -528,7 +537,7 @@ The cheapest reviewer is the one the agent meets before you do.
 
 - **Run the promise tests inside the agent's loop.** A pre-commit hook, or your agent tool's own hooks, so that any change under payments/ runs the payment promise tests before the agent can call the work done. The agent hits red, reads the failure and fixes it, before a human ever looks. Keep the suite fast, a couple of minutes at most, or people will route around it.
 - **No production credentials for agents.** Whatever an agent uses in development can't reach production, and its database role can't DROP or TRUNCATE.
-- **New dependencies go through an allowlist.** One study of 576,000 generated code samples found that nearly 20% of the packages models recommended didn't exist, and attackers have started registering the invented names. A reviewer can't tell by eye whether an import is real. A registry can.
+- **New dependencies go through an allowlist.** A USENIX Security 2025 study analysed 576,000 code samples and found package-hallucination rates of at least 5.2% for commercial models and 21.7% for open-source models. Attackers have also begun registering hallucinated package names. A reviewer can't reliably tell by eye whether an unfamiliar import is real. A registry can.
 - **Migrations get linted** for operations that lock large tables or drop columns. Most databases have a linter for this; squawk is one for Postgres.
 
 None of this asks anything of ***Riya***. She doesn't need to know the rules. The build tells her.
@@ -556,15 +565,97 @@ Real gateways defend against this with an **idempotency key**, a label sent with
 
 **A pretend gateway that can lose a reply.** No sandbox will charge a card and then go silent on demand, so we write a small fake that can:
 
+```python
+class FakeGateway:
+    """Behaves like a real gateway in the one way that matters here:
+    it never charges the same idempotency key twice."""
+
+    def __init__(self):
+        self.charged_keys = []       # one entry per real charge
+        self.lose_next_reply = False # set True to simulate step [4]
+
+    def charge(self, amount, idempotency_key):
+        # Step [3]: charge the card, unless this key was already
+        # charged.
+        if idempotency_key not in self.charged_keys:
+            self.charged_keys.append(idempotency_key)
+
+        # Step [4]: the money moved, but the caller never hears
+        # back.
+        if self.lose_next_reply:
+            self.lose_next_reply = False
+            raise TimeoutError("charged, but the reply was lost")
+        return "ok"
+```
+
+
+
+
 **The test checks one promise and nothing else:**
+
+```python
+def test_retry_after_lost_reply_charges_once():
+    gateway = FakeGateway()
+    gateway.lose_next_reply = True     # set the trap for step [4]
+
+    # Steps [1] to [5]: our real payment code runs, hits the
+    # timeout, and retries, exactly as it would in production.
+    pay(gateway, order_id="order-42", amount=499)
+
+    # Step [6]: one order, one charge.
+    assert len(gateway.charged_keys) == 1
+```
+
+
+
 
 It doesn't care how **pay()** is written or which library it uses. *It checks the promise.*
 
 **The bug it catches is one line.** Here's the shape of what Riya's agent wrote, and the fix:
 
+```python
+# What the agent wrote
+def pay(gateway, order_id, amount):
+    for attempt in range(3):
+        key = str(uuid4())       # BUG: a new key on every attempt,
+                                 # so the retry in step [5]
+                                 # looks like a new payment
+        try:
+            return gateway.charge(amount, idempotency_key=key)
+        except TimeoutError:
+            continue
+    raise PaymentFailed(order_id)
+
+
+# The fix
+def pay(gateway, order_id, amount):
+    key = f"pay-{order_id}"    # FIX: decided once, before the loop,
+                               # so every retry carries the same key
+    for attempt in range(3):
+        try:
+            return gateway.charge(amount, idempotency_key=key)
+        except TimeoutError:
+            continue
+    raise PaymentFailed(order_id)
+```
+
+
+
+
 Against the first version, the test sees two charges and fails. Against the second, one charge, and it passes.
 
 **Now compare the test the agent actually wrote:**
+
+```python
+def test_pay_retries_on_timeout():
+    gateway = Mock()
+    gateway.charge.side_effect = [TimeoutError(), "ok"]   # fail, then succeed
+    pay(gateway, order_id="order-42", amount=499)
+    assert gateway.charge.call_count == 2                  # yes, it retried
+```
+
+
+
 
 It passes against the buggy version too. The mock never charges anything, so step [3] never happens and there's nothing to double-charge.
 
@@ -621,6 +712,18 @@ Tests check the situations you imagined. Production creates the ones you didn't:
 
 So check your most important promise in production, on a schedule. For payments, it's one query:
 
+```sql
+-- Runs every night. Should always return zero rows.
+SELECT order_id, COUNT(*) AS successful_charges
+FROM payments
+WHERE status = 'succeeded'
+GROUP BY order_id
+HAVING COUNT(*) > 1;
+```
+
+
+
+
 - If it returns anything, alert someone.
 - Finance teams have done this for centuries; they call it reconciliation.
 - In Take One, finance found the 312 double charges on Thursday.
@@ -645,7 +748,7 @@ Two related habits.
 
 At 02:10, the **on-call engineer** did what most of us would: pasted the logs, accepted a plausible fix, went back to bed. **Bainbridge** would recognise it at once. *It's what happens when the operator is asked to take over a system she never practised running.*
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGahCdY3buibA/article-inline_image-shrink_1500_2232/B56aFJdQ7jGcAQ-/0/1792233771222?e=1797465600&v=beta&t=LKgEwqarmHH0kf6PjJMcXlwCTURVaarDQWzB77imCFg)
+![Diagram accompanying Guard 7: Feed every incident back into the theory](/images/articles/the-code-works-nobody-knows-why/image-014.webp)
 
 Two rules survive a 2 a.m. page:
 
@@ -742,7 +845,7 @@ The gateway slows down.
 
 Nobody writes a postmortem, because nothing happened. It's the least satisfying outcome in engineering, and the most valuable.
 
-![](https://media.licdn.com/dms/image/v2/D5612AQGoMFgogR2QSA/article-inline_image-shrink_1500_2232/B56aFJeS9DKQAU-/0/1792234041639?e=1797465600&v=beta&t=dOr0IsY7A8t_Pa23rsycqYyCJ2i2YRXs01S3yzvZchA)
+![Diagram accompanying Six months later, the festive sale.](/images/articles/the-code-works-nobody-knows-why/image-015.webp)
 
 ---
 

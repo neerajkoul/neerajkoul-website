@@ -1,26 +1,22 @@
 ---
 title: Stop Burning Tokens You Don't Need - Your LLM Is Not Expensive, Your Prompts
   Are.
-description: Stop Burning Tokens You Don't Need - Your LLM Is Not Expensive, Your
-  Prompts…
+description: Ten engineering techniques for reducing LLM token usage through prompt pruning, context management, retrieval, tool selection, caching, routing and structured outputs.
 pubDate: '2026-03-22'
-category: AI Infrastructure
+category: "AI Systems & Infrastructure"
 readingTime: 22 min read
 featured: false
 status: published
 tags:
 - ai-infrastructure
 cover: /images/writing/stop-burning-tokens-you-dont-need-your-llm-is-not-expensive-your-prompts.svg
-sourceUrl: https://www.linkedin.com/pulse/stop-burning-tokens-you-dont-need-your-llm-expensive-neeraj-koul-lpd9c
-sourceImages:
-- https://media.licdn.com/mediaD5612AQFI6BVLZNLl-A
+sourceImages: []
 ---
 
-![](https://media.licdn.com/mediaD5612AQFI6BVLZNLl-A)
 
-# [Stop Burning Tokens You Don't Need - Your LLM Is Not Expensive, Your Prompts Are.](https://www.linkedin.com/pulse/stop-burning-tokens-you-dont-need-your-llm-expensive-neeraj-koul-lpd9c)
+# Stop Burning Tokens You Don't Need - Your LLM Is Not Expensive, Your Prompts Are.
 
-In the previous piece, I spent time building a first-principles mental model of how LLMs actually work - what a token is, how prompts are processed, and why everything ultimately reduces to token movement and transformation. I won't rehash that here, but if you want the foundation, it’s covered in detail in *"*[*How LLM Actually Works - A First Principles Walkthrough*](https://www.linkedin.com/pulse/how-llm-actually-works-first-principles-walkthrough-neeraj-koul-icj7c)*"*.
+In the previous piece, I spent time building a first-principles mental model of how LLMs actually work - what a token is, how prompts are processed, and why everything ultimately reduces to token movement and transformation. I won't rehash that here, but if you want the foundation, it’s covered in detail in *"**How LLM Actually Works - A First Principles Walkthrough**"*.
 
 This piece is a continuation of that line of thinking.
 
@@ -53,7 +49,7 @@ We walk through ***10 concrete techniques*** to reduce token burn.
 
 ## Token Basics ( Revisited )
 
-The concepts are tackled in depth in the article I alluded to above ( *"*[***How LLM Actually Works - A First Principles Walkthrough***](https://www.linkedin.com/pulse/how-llm-actually-works-first-principles-walkthrough-neeraj-koul-icj7c)*"*)
+The concepts are tackled in depth in the article I alluded to above ( *"****How LLM Actually Works - A First Principles Walkthrough****"*)
 
 ---
 
@@ -65,13 +61,28 @@ Before you can reduce token burn, you need to understand what you are actually b
 - It is not a character.
 - It is a chunk - *a fragment* - that a tokenizer has learned to carve language into based on frequency patterns in its training corpus.
 
-The most widely used tokenizer family is **Byte Pair Encoding (BPE)**. The intuition is simple:
+Byte Pair Encoding (BPE) is one widely used tokenizer family, but not every model uses BPE or the same tokenisation rules. The intuition is simple:
 
 - start with individual characters,
 - then repeatedly merge the most frequent adjacent pair into a single token,
-- until you have a vocabulary of the target size (typically 50,000 to 100,000 tokens).
+- until you have a vocabulary of the target size. Vocabulary size and tokenisation behaviour vary by model and tokenizer.
 
 What falls out of this process is messy and counter-intuitive.
+
+```text
+Tokenization Examples (OpenAI cl100k / GPT-4 tokenizer)
+-------------------------------------------------------
+"Hello"                   → 1 token
+"Hello world"             → 2 tokens
+"Hello, world!"           → 4 tokens (comma and ! split)
+"ChatGPT"                 → 3 tokens: Chat | G | PT
+"tokenization"            → 3 tokens: token | ization → token|iz|ation
+
+"Neeraj"                  → 3 tokens: Ne | er | aj
+"    " (4 spaces)         → 1 token (merged)
+```
+
+
 
 The core insight:
 
@@ -104,7 +115,7 @@ Input tokens are typically priced at a fraction of output tokens, but they scale
 
 Everything the model generates in response.
 
-- Typically 3-5x more expensive per token than input.
+- Output tokens have often been priced above input tokens, but the ratio varies substantially by provider, model and pricing tier. Check current pricing rather than assuming a fixed 3-5x multiplier.
 - Output length is the most direct dial you have - the model stops when it ***finishes*** or hits ***max\_tokens*** .
 
 ---
@@ -114,8 +125,26 @@ Everything the model generates in response.
 The hard ceiling.
 
 - Input + output must fit within this window.
-- GPT-4 Turbo offers 128k tokens. Claude offers 200k. Gemini Pro 1.5 hit 1M.
-- These are theoretical maxima - performance degrades well before the ceiling, and cost accumulates with every token in window.
+- Context-window sizes are model- and version-specific and change over time. Treat historical model limits as dated examples, not current product specifications.
+- These are theoretical maxima - quality and latency can depend on task, model and context composition; a larger context window is a capacity limit, not a guarantee that every position will be used equally well.
+
+```text
+Anatomy of a Real API Call
+--------------------------
+
+System prompt (role + rules)          → ~400 tokens
+Conversation history (5 turns)        → ~1,200 tokens
+Pasted document (user context)        → ~2,000 tokens
+Tool/function definitions (3 tools)   → ~600 tokens
+User's actual question                → ~40 tokens
+----------------------------------------------------
+Total Input                           → ~4,240 tokens
+Model response                        → ~800 tokens
+---------------------------------------------------
+Total Billed                          → ~5,040 tokens per call
+```
+
+
 
 - The user asked a 40-token question.
 - You billed 5,040 tokens to answer it.
@@ -142,7 +171,7 @@ The hard ceiling.
 
 ## 1. Defat the System Prompt ( System Prompt Engineering )
 
-*Typical savings: 40–70% of system prompt size · paid on every single API call*
+*Potential savings vary with the starting prompt and task; measure token count and task quality before and after pruning.*
 
 The **system prompt is the most over-engineered part of most LLM applications**.
 
@@ -173,6 +202,26 @@ Here is a realistic system prompt that has grown organically over several months
 
 - Typical production system prompt, customer support bot → ~265 tokens
 
+```text
+You are a helpful, friendly, and professional customer support assistant for Acme Corp, a SaaS company that makes project management software.
+Your job is to help users with their questions about the product.
+
+Always be polite and respectful in your responses. Make sure you provide accurate and complete answers. If you are not sure about something, please say so clearly rather than guessing or making up information. Never fabricate features, pricing, or roadmap commitments.
+
+Always greet the user warmly at the start of the conversation. Try to understand the user's problem fully before providing a solution. Ask clarifying questions if needed.
+
+Format your responses clearly with bullet points or numbered lists where appropriate. Keep your answers concise but complete. Use simple language that non-technical users can understand. Avoid technical jargon unless the user has demonstrated technical knowledge.
+
+If a user asks about billing or pricing, tell them you can provide general information but direct them to the sales team for specific quotes or custom pricing. If a user wants to cancel their account, express empathy and offer to help them explore alternatives before proceeding.
+
+Do not discuss competitors. Do not make promises about future features.
+Do not provide legal advice. Do not discuss anything outside the scope of Acme Corp's products and services.
+
+Always end your responses by asking if there is anything else you can help them with today.
+```
+
+
+
 ---
 
 ### Let's now audit every sentence for actual behavioural impact.
@@ -200,6 +249,19 @@ Go through it line by line and ask: if I delete this sentence, does anything mea
 
 - *Pruned to actual instructions only ~78 tokens*
 
+```text
+You are a customer support assistant for Acme Corp (project management SaaS).
+
+Greet users warmly. Never fabricate features, pricing, or roadmap items.
+For billing specifics or custom pricing, direct users to the sales team.
+For cancellation requests, acknowledge their concern and explore alternatives first.
+Do not discuss competitors.
+
+Always close with: "Is there anything else I can help you with today?"
+```
+
+
+
 ---
 
 ### Savings at Scale
@@ -207,8 +269,7 @@ Go through it line by line and ask: if I delete this sentence, does anything mea
 - *Original system prompt* → 265 tokens
 - *Pruned system prompt* → 80 tokens
 - Saved per call → **185 tokens**
-- At 1M calls/month · GPT-4o input pricing→ **~$465/month saved**
-- At 10M calls/month → ~$4,650/month - pure fat removed
+- Monthly savings depend on the model's current input-token price and actual call volume. Calculate: tokens removed per call × calls per month × input price per token. The original dollar figures are historical examples, not current estimates.
 
 ---
 
@@ -224,7 +285,7 @@ Go through it line by line and ask: if I delete this sentence, does anything mea
 
 ## 2. Compress Conversation History (Context Management)
 
-*Typical savings: 60–80% of history token cost in sessions >10 turns*
+*Potential savings depend on the conversation and what information can safely be dropped or summarised; validate against task quality and state-retention requirements.*
 
 This is the most expensive and least understood problem in production chatbot architectures.
 
@@ -268,8 +329,8 @@ Total tokens billed across a 20-turn conversation with naive full-history replay
 
 Keep only the ***last N turns***.
 
-- Most conversational intent is recency-dominated -  *the last 3–5 turns carry 90% of what the model needs to respond well*.
-- Earlier turns can be dropped without meaningful quality loss for most chat use cases.
+- Most conversational intent is recency-dominated -  *recent turns often carry much of the immediate conversational context, but older turns can contain durable requirements, decisions or references that remain essential.*.
+- Do not drop earlier turns blindly. Preserve durable facts, decisions, constraints and unresolved tasks in an explicit state or summary, and test whether truncation changes outcomes.
 
 ---
 
@@ -277,11 +338,41 @@ Keep only the ***last N turns***.
 
 - Full history replay→ ~*4,200 tokens at turn 20*. Assuming SystemPrompt is also *200 tokens*
 
+```text
+messages = [
+  {role:"system",    content: systemPrompt},
+  // every prior turn
+  {role:"user",      content: turn1_user},
+  {role:"assistant", content: turn1_bot},
+  {role:"user",      content: turn2_user},
+  {role:"assistant", content: turn2_bot},
+  // ... 16 more turns ...
+  {role:"user",      content: currentQuery},
+]
+```
+
+
+
 ---
 
 ***SLIDING WINDOW:***
 
 - Last 5 turns only~1,200 tokens at turn 20
+
+```text
+WINDOW = 5
+
+# Slice to last N turn-pairs
+recent = all_history[-(WINDOW * 2):]
+
+messages = [
+    {"role": "system", "content": system_prompt},
+    *recent,
+    {"role": "user", "content": current_query},
+]
+```
+
+
 
 ---
 
@@ -300,11 +391,41 @@ Keep only the ***last N turns***.
 
 - 5 turns raw, customer support session → ~289 tokens
 
+```text
+User: Hi, I'm having trouble with the billing page. When I try to upgrade my plan from Free to Pro, I click the Upgrade button but nothing happens. I'm using Chrome on macOS, version 120.
+
+Bot: Thank you for reaching out! I'm sorry to hear you're experiencing issues with the upgrade flow. This can sometimes happen due to browser extensions blocking payment scripts. Could you try opening the billing page in an incognito window and attempting the upgrade there?
+
+User: I tried incognito and it still doesn't work. Same result - I click the button and nothing happens. No error message appears either.
+
+Bot: Got it. Let's try a different approach. Can you open your browser's developer console (Cmd+Option+J on Mac) and look for any red error messages when you click the Upgrade button? That will help us identify what's going wrong. Also, could you confirm which country you're in? Some payment processors have regional restrictions.
+
+User: I see this error in the console: "TypeError: Cannot read properties of null (reading 'stripe_key')". I'm in India.
+
+Bot: That error indicates the Stripe payment key isn't loading correctly for your account. This is a known issue for accounts created before March 2024 that haven't yet been migrated to our new billing system. I'll escalate this to our engineering team. In the meantime, could you try using a different browser like Firefox to see if the issue persists?
+```
+
+
+
 ---
 
 ***AFTER SUMMARIZATION:***
 
 - compressed to structured state →~80 tokens
+
+```text
+SESSION STATE: User is upgrading Free to Pro on Chrome 120, macOS, India.
+
+Upgrade button unresponsive - no UI feedback. Incognito tried, same result.
+
+Console shows: TypeError: Cannot read properties of null ('stripe_key').
+
+Root cause: Pre-March 2024 account not migrated to new billing system.
+
+Escalated to engineering. Suggested trying Firefox as workaround.
+```
+
+
 
 ---
 
@@ -329,6 +450,36 @@ For task-oriented agents - not freeform chat, but goal-directed workflows - the 
 ***STATE OBJECT PATTERN***:
 
 - replaces full history entirely → ~120 tokens for arbitrary session depth
+
+```text
+import json
+
+# Maintained in your application, NOT sent as chat history
+task_state = {
+    "goal": "Draft Q3 performance review for Neeraj Koul",
+    "completed": [
+        "Retrieved Neeraj's OKRs from HR system",
+        "Pulled peer feedback from 360 tool (4 responses)",
+        "Identified key theme: strong execution, needs leadership growth"
+    ],
+    "pending": [
+        "Draft summary paragraph",
+        "Suggest development actions"
+    ],
+    "constraints": "Tone: constructive. Length: 250 words max. No ratings.",
+    "gathered_data": "<summarized_feedback_here>"
+}
+
+# System prompt each turn - zero conversation history needed
+system_prompt = f"You are helping complete this task. Current state: {json.dumps(task_state)}"
+
+messages = [
+    {"role": "system", "content": system_prompt},
+    {"role": "user",   "content": current_query},
+]
+```
+
+
 
 ---
 
@@ -375,6 +526,36 @@ Here is what an engineer typically writes versus what is actually needed:
 
 - a story the model doesn't need → ~314 tokens for 2 examples
 
+```text
+Here are two examples of how to classify support tickets:
+
+EXAMPLE 1:
+Ticket: "I've been waiting for three weeks for my refund to process. I was told it would take 5-7 business days. I've emailed twice and haven't gotten any response. This is completely unacceptable and I'm considering filing a dispute with my bank."
+
+You should analyze this ticket carefully. The user is clearly frustrated and has been waiting much longer than expected. They have tried to resolve it themselves by emailing twice, which shows persistence. The mention of filing a bank dispute suggests they are close to taking external action. This is a high urgency case that requires immediate escalation to the billing team.
+
+Classification:
+- Sentiment: NEGATIVE (anger, frustration)
+- Urgency: HIGH
+- Escalate: YES (billing team)
+- Reason: Extended wait, no communication, chargeback threat
+
+EXAMPLE 2:
+Ticket: "Hey, just wanted to say the new dashboard redesign is really great!
+Much easier to find things. The export button is exactly where I expected it to be. Keep up the good work!"
+
+This ticket is purely positive feedback. The user is happy with a recent product change and is taking time out of their day to share appreciation.
+There is no action required. This should be logged and shared with the product team as positive signal, but requires no response or escalation.
+
+Classification:
+- Sentiment: POSITIVE (appreciation, satisfaction)
+- Urgency: LOW
+- Escalate: NO
+- Reason: Positive feedback, no issue reported
+```
+
+
+
 The model read the narrative paragraphs.
 
 - It didn't need them.
@@ -385,6 +566,22 @@ The model read the narrative paragraphs.
 ***COMPRESSED FEW-SHOT EXAMPLES***:
 
 - format-only, no narrative → ~94 tokens for 2 examples
+
+```text
+Classify support tickets by sentiment, urgency, and escalation need.
+
+EXAMPLE 1:
+Ticket: "Waited 3 weeks for refund, emailed twice, no response, considering bank dispute."
+Output: sentiment=NEGATIVE urgency=HIGH escalate=YES team=billing
+
+EXAMPLE 2:
+Ticket: "New dashboard redesign is great, export button exactly where expected."
+Output: sentiment=POSITIVE urgency=LOW escalate=NO team=none
+
+Now classify:
+```
+
+
 
 ---
 
@@ -410,11 +607,40 @@ Another common case.
 
 - example comment (~102 tokens)
 
+```text
+Line 47: The use of a raw for loop here is
+concerning from a performance perspective.
+In Python, list comprehensions are not just
+syntactic sugar - they are implemented in C
+under the hood and execute significantly
+faster than equivalent for loops because
+they avoid repeated attribute lookup on the
+append method. For large lists this can be
+a meaningful difference. Consider rewriting
+as: result = [process(x) for x in items]
+
+Severity: MEDIUM | Category: PERFORMANCE
+```
+
+
+
 ---
 
 ***COMPRESSED:***
 
 - example comment (~51 tokens)
+
+```text
+Line 47: Use list comprehension instead of
+for-loop + append. Faster due to C-level
+implementation, avoids repeated append
+attribute lookup.
+Fix: result = [process(x) for x in items]
+
+Severity: MEDIUM | Category: PERFORMANCE
+```
+
+
 
 Same format signal.
 
@@ -468,6 +694,36 @@ A well-documented tool definition with 3–4 parameters easily runs 150–250 to
 
 - as sent to the API → ~280 tokens
 
+```text
+{
+  "name": "search_knowledge_base",
+  "description": "Search the internal knowledge base for relevant articles, documentation, or FAQs that match the user's query. Use this tool when the user asks a question that might be answered by existing documentation. Returns a list of matching articles with titles, summaries, and relevance scores. Best used before attempting to answer technical questions from memory.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "The search query. Should be a concise phrase
+          representing the core of what the user is looking for. Avoid full sentences; use keywords and concepts instead."
+      },
+      "max_results": {
+        "type": "integer",
+        "description": "Maximum number of results to return. Default is 5. Use a higher number when the query is broad; lower when specific.",
+        "default": 5
+      },
+      "filter_category": {
+        "type": "string",
+        "description": "Optional category to filter results. Valid values: 'billing', 'technical', 'onboarding', 'features', 'api'. Leave empty to search across all categories.",
+        "enum": ["billing","technical","onboarding","features","api"]
+      }
+    },
+    "required": ["query"]
+  }
+}
+```
+
+
+
 - Now multiply that by 8 tools in a typical agent.
 - That's 2,240 tokens of tool definitions on every call - regardless of whether the user's query needs any of those tools.
 
@@ -486,11 +742,32 @@ The descriptions exist to help the model choose the right tool and construct val
 
 - tool description (~71 tokens)
 
+```text
+"description": "Search the internal knowledge
+base for relevant articles, documentation, or
+FAQs that match the user's query. Use this tool
+when the user asks a question that might be
+answered by existing documentation. Returns a
+list of matching articles with titles, summaries,
+and relevance scores. Best used before attempting
+to answer technical questions from memory."
+```
+
+
+
 ---
 
 ***CONCISE:***
 
 - tool description (~19 tokens)
+
+```text
+"description": "Search internal docs/FAQs.
+Use for product questions before answering
+from memory."
+```
+
+
 
 - The model now knows when to call it and what it does.
 - That is all the description needs to accomplish.
@@ -510,11 +787,49 @@ The descriptions exist to help the model choose the right tool and construct val
 
 - all 8 tools registered on every call → ~1,600 tokens tool overhead per call
 
+```text
+# Every call, every time, regardless of query - NAIVE approach
+tools = [
+    search_knowledge_base,    # ~200 tokens
+    lookup_order_status,      # ~180 tokens
+    process_refund,           # ~220 tokens
+    escalate_to_agent,        # ~160 tokens
+    update_user_profile,      # ~190 tokens
+    send_email_notification,  # ~170 tokens
+    check_inventory,          # ~150 tokens
+    generate_report,          # ~200 tokens
+]
+
+call_llm(messages=messages, tools=tools)
+```
+
+
+
 ---
 
 ***SMART:***
 
 - classify intent first, inject only relevant tools → ~200–400 tokens tool overhead per call
+
+```text
+TOOL_SETS = {
+    "billing":   [lookup_order_status, process_refund, escalate_to_agent],
+    "support":   [search_knowledge_base, escalate_to_agent],
+    "account":   [update_user_profile, send_email_notification],
+    "reporting": [generate_report, check_inventory],
+}
+
+# Step 1: Cheap intent classification (small model or regex)
+intent = classify_intent(user_query)
+# Returns: "billing" | "support" | "account" | "reporting"
+
+# Step 2: Inject only relevant tools
+tools = TOOL_SETS.get(intent, TOOL_SETS["support"])
+
+call_llm(messages=messages, tools=tools)  # Max 3 tools instead of 8
+```
+
+
 
 ### Savings
 
@@ -560,6 +875,23 @@ Imagine a legal assistant that answers questions about a company's master servic
 
 - the naive approach → ~16,800 tokens per question
 
+```text
+// Every question sends the full 12,000-word MSA
+messages = [
+  { role: "system", content: "You are a legal assistant. Answer questions about the contract." },
+  { role: "user",   content: `Here is the full Master Services Agreement:
+    [SECTION 1: DEFINITIONS]
+    1.1 "Affiliate" means any entity that directly or indirectly controls,
+    is controlled by, or is under common control with a party...
+    [continues for 16,000 tokens]
+    ...
+    Now answer this question: Does the contract allow sublicensing?`
+  }
+]
+```
+
+
+
 - The answer to "does the contract allow sublicensing" lives in about 3 sentences of that document.
 - You paid for 16,000 tokens to access 60 tokens.
 
@@ -577,6 +909,96 @@ Imagine a legal assistant that answers questions about a company's master servic
 
 - retrieve then generate → ~1,200 tokens per question
 
+```text
+from openai import OpenAI
+import numpy as np
+
+client = OpenAI()
+
+
+# --- OFFLINE: Index the document once ---
+
+def chunk_document(text: str, chunk_size: int = 400, overlap: int = 80) -> list[str]:
+    words = text.split()
+    chunks = []
+    step = chunk_size - overlap
+    for i in range(0, len(words), step):
+        chunk = " ".join(words[i : i + chunk_size])
+        if chunk:
+            chunks.append(chunk)
+    return chunks
+# 16,000-token doc becomes ~45 chunks
+
+def embed(text: str) -> list[float]:
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=text
+    )
+    return response.data[0].embedding
+
+def embed_all(chunks: list[str]) -> list[list[float]]:
+    # Batch all chunks in a single API call - more efficient than one-by-one
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=chunks
+    )
+    return [item.embedding for item in response.data]
+
+
+chunks = chunk_document(msa)
+embeddings = embed_all(chunks)
+
+# Simple in-memory vector store - swap for Pinecone, Qdrant, pgvector etc.
+vector_store = list(zip(embeddings, chunks))
+
+
+# --- ONLINE: Every query ---
+
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    a, b = np.array(a), np.array(b)
+    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
+
+def query_vector_store(query_embedding: list[float], top_k: int = 4) -> list[str]:
+    scored = [
+        (cosine_similarity(query_embedding, emb), chunk)
+        for emb, chunk in vector_store
+    ]
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return [chunk for _, chunk in scored[:top_k]]
+
+
+def answer_question(user_question: str) -> str:
+    # Step 1: Embed the question (cheap - no LLM call)
+    query_embedding = embed(user_question)
+
+    # Step 2: Retrieve top 4 relevant chunks (semantic search)
+    relevant_chunks = query_vector_store(query_embedding, top_k=4)
+    # Returns ~1,600 tokens of highly relevant content
+
+    # Step 3: Generate with only the relevant context
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        max_tokens=1024,
+        messages=[
+            {
+                "role": "system",
+                "content": "Answer based on the provided contract sections."
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Contract sections:\n{'\n'.join(relevant_chunks)}"
+                    f"\n\nQuestion: {user_question}"
+                )
+            }
+        ]
+    )
+    return response.choices[0].message.content
+    # Total input: ~1,800 tokens instead of ~16,800
+```
+
+
+
 ---
 
 ### Per-Query Comparison
@@ -584,7 +1006,7 @@ Imagine a legal assistant that answers questions about a company's master servic
 - Context stuffing (full MSA) → ~16,800 tokens/query
 - RAG (4 chunks + question) → ~1,800 tokens/query
 - Cost reduction per query → **9.3x cheaper**
-- At 50,000 queries/month · GPT-4o pricing~$1,875 saved per month
+- At 50,000 queries/month, calculate savings using the current model price and the measured input-token reduction; the result depends on the retrieved chunk count and relevance.
 
 ---
 
@@ -595,15 +1017,35 @@ Imagine a legal assistant that answers questions about a company's master servic
 
 Here is what bad vs. good chunking looks like:
 
+```text
++------------------+--------------------+--------------------+
+| Chunk Pattern    | Problem            | Fix                |
++------------------+--------------------+--------------------+
+| Fixed 512-token  | Splits sentences,  | Sentence-boundary  |
+| cuts no overlap  | breaks context     | split + ~15% ovlp  |
++------------------+--------------------+--------------------+
+| Large sections   | Retrieval noisy,   | Split into 300-    |
+| (3000+ tokens)   | low precision      | 500 token chunks   |
++------------------+--------------------+--------------------+
+| No metadata      | Cannot filter by   | Add source, sec,   |
+|                  | doc/date/section   | date metadata      |
++------------------+--------------------+--------------------+
+| Raw chunk only   | Poor embeddings    | Add summary or     |
+|                  | for Q&A            | hypo answer        |
++------------------+--------------------+--------------------+
+```
+
+
+
 ---
 
 ### ////////////////////////////////////////////////////////////////////
 
 ## 6. Output Length Control ( Output Engineering )
 
-*Typical savings: 50–90% of output tokens · highest-cost token type*
+Output-token savings are task-dependent. Measure the response length and verify that the shorter output still contains every field the downstream consumer needs.
 
-- Output tokens cost 3–5x more than input tokens across most providers.
+- Output-token prices are often higher than input-token prices, but the ratio changes by provider, model, cached-input tier and date.
 - And the model has a strong prior: verbose, thorough responses are "helpful."
 - It was trained on human feedback where longer answers were often rated higher.
 - Left unconstrained, it will write an essay when you needed a sentence.
@@ -626,6 +1068,30 @@ The same underlying question, phrased differently, produces dramatically differe
 
 - different phrasing, different output costactual measured outputs
 
+```text
+"Explain Kubernetes."
+  → Generates: 600–900 tokens
+  → Full essay: history, concepts, components, use cases
+
+"What is Kubernetes?"
+  → Generates: 250–400 tokens
+  → Definition + key concepts
+
+"What is Kubernetes? One paragraph."
+  → Generates: 80–120 tokens
+  → Tight paragraph, essentials only
+
+"What is Kubernetes? One sentence."
+  → Generates: 25–40 tokens
+  → "Kubernetes is an open-source container orchestration platform..."
+
+"Kubernetes: 5-word summary."
+  → Generates: 6–10 tokens
+  → "Container orchestration at scale."
+```
+
+
+
 ---
 
 ### The "return only" pattern
@@ -639,11 +1105,44 @@ The same underlying question, phrased differently, produces dramatically differe
 
 - return-only instruction (~79 tokens)
 
+```text
+Prompt: "What is the sentiment of this review:
+'The delivery was two days late and the
+packaging was damaged.'"
+
+Model output:
+"The sentiment of this review is negative.
+The customer is expressing dissatisfaction
+with two specific aspects of their experience:
+the timeliness of delivery, which was two days
+late, and the condition of the packaging upon
+arrival, which was damaged. These are both
+common pain points in e-commerce. Overall
+this represents a clearly negative experience
+that would likely result in a low star rating."
+```
+
+
+
 ---
 
 ***WITH***:
 
 - return-only instruction (~3 tokens)
+
+```text
+Prompt: "Classify the sentiment of this review
+as POSITIVE, NEGATIVE, or NEUTRAL.
+Return only the classification word, nothing else.
+
+Review: 'The delivery was two days late and
+the packaging was damaged.'"
+
+Model output:
+NEGATIVE
+```
+
+
 
 ---
 
@@ -666,6 +1165,31 @@ The same underlying question, phrased differently, produces dramatically differe
 ***LAYERED LENGTH CONTROL:***
 
 - soft instruction + hard ceilingbelt + suspenders approach
+
+```text
+from openai import OpenAI
+
+client = OpenAI()
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    max_tokens=150,  # Hard ceiling: ~3 sentences of English text
+    messages=[
+        {
+            "role": "system",
+            "content": "You are a concise summarizer. Always respond in 3 sentences or fewer."
+        },
+        {
+            "role": "user",
+            "content": "Summarize the attached article."
+        }
+    ]
+)
+
+print(response.choices[0].message.content)
+```
+
+
 
 ---
 
@@ -696,11 +1220,79 @@ For code analysis tasks — "find the bug," "explain this function," "review thi
 
 - real-world Python function with docs → ~195 tokens
 
+```text
+def calculate_order_total(
+    items: list[dict],
+    discount_code: str | None = None,
+    tax_rate: float = 0.08
+) -> dict:
+    """
+    Calculate the total cost of an order including discounts and tax.
+
+    Args:
+        items: List of item dicts, each with 'price' (float) and 'qty' (int).
+        discount_code: Optional promo code string. Valid codes: 'SAVE10', 'SAVE20'.
+        tax_rate: Sales tax rate as a decimal (default 8%).
+
+    Returns:
+        dict with keys: subtotal, discount_amount, tax, total
+
+    Raises:
+        ValueError: If any item is missing 'price' or 'qty' keys.
+        TypeError: If price is not a number or qty is not an integer.
+    """
+    # Validate input items
+    for item in items:
+        if 'price' not in item or 'qty' not in item:
+            raise ValueError(f"Item missing required keys: {item}")
+
+    # Calculate subtotal before discounts
+    subtotal = sum(item['price'] * item['qty'] for item in items)
+
+    # Apply discount if valid code provided
+    discount_pct = {'SAVE10': 0.10, 'SAVE20': 0.20}.get(discount_code, 0)
+    discount_amount = subtotal * discount_pct
+
+    # Calculate tax on discounted amount
+    taxable = subtotal - discount_amount
+    tax = taxable * tax_rate
+
+    # Assemble and return result
+    return {
+        'subtotal': round(subtotal, 2),
+        'discount_amount': round(discount_amount, 2),
+        'tax': round(tax, 2),
+        'total': round(taxable + tax, 2)
+    }
+```
+
+
+
 ---
 
 ***AFTER STRIPPING***:
 
 - comments and docstring removed → ~90 tokens
+
+```text
+def calculate_order_total(items, discount_code=None, tax_rate=0.08):
+    for item in items:
+        if 'price' not in item or 'qty' not in item:
+            raise ValueError(f"Item missing required keys: {item}")
+    subtotal = sum(item['price'] * item['qty'] for item in items)
+    discount_pct = {'SAVE10': 0.10, 'SAVE20': 0.20}.get(discount_code, 0)
+    discount_amount = subtotal * discount_pct
+    taxable = subtotal - discount_amount
+    tax = taxable * tax_rate
+    return {
+        'subtotal': round(subtotal, 2),
+        'discount_amount': round(discount_amount, 2),
+        'tax': round(tax, 2),
+        'total': round(taxable + tax, 2)
+    }
+```
+
+
 
 ---
 
@@ -719,6 +1311,39 @@ For Python, ast + asttokens can strip docstrings and comments programmatically. 
 ---
 
 **PYTHON**: Strip docstrings and comments before sending to LLMutility function
+
+```text
+import ast, inspect, textwrap
+
+def strip_for_llm(source: str) -> str:
+    """Remove docstrings and comments from Python source."""
+    lines = source.splitlines()
+    # Remove inline comments
+    stripped = []
+    for line in lines:
+        if '#' in line:
+            code_part = line[:line.index('#')].rstrip()
+            if code_part:   # keep line if code remains before comment
+                stripped.append(code_part)
+        elif line.strip():  # skip pure blank lines
+            stripped.append(line)
+
+    code = '\n'.join(stripped)
+
+    # Remove docstrings via AST
+    try:
+        tree = ast.parse(code)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)):
+                if (node.body and isinstance(node.body[0], ast.Expr)
+                        and isinstance(node.body[0].value, ast.Constant)):
+                    node.body.pop(0)   # remove docstring node
+        return ast.unparse(tree)
+    except SyntaxError:
+        return code  # fallback to comment-stripped version
+```
+
+
 
 ---
 
@@ -760,19 +1385,122 @@ Here is the wrong and right way:
 
 - dynamic content early, defeats caching entirely → 0% cache hit rate
 
+```text
+import asyncio
+from datetime import datetime
+
+# --- BAD: System prompt changes on every call because user + time are embedded ---
+
+async def get_system_prompt(user: dict) -> str:
+    promotions = await get_active_promotions()
+    return f"""
+  You are a helpful assistant for {user['name']} (account tier: {user['tier']}).
+  Current time: {datetime.now().isoformat()}.
+  Today's active promotions: {promotions}.
+
+  [500 tokens of stable product documentation and rules follow]
+  ...
+"""
+# The entire system prompt is unique every call.
+# The stable 500 tokens are re-billed at full price every time.
+```
+
+
+
 ---
 
 ***RIGHT STRUCTURE:***
 
-- stable prefix first, dynamic context last → ~85% of tokens cached after first call
+```text
+from openai import OpenAI
+from datetime import datetime
+
+client = OpenAI()
+
+# STABLE SYSTEM PROMPT: never changes across calls
+STABLE_SYSTEM_PROMPT = """
+  You are a customer support assistant for Acme Corp.
+  [500 tokens of stable product rules, policies, and documentation]
+  Never fabricate features or pricing.
+  For billing, direct to sales. For cancellations, explore alternatives first.
+"""
+# This gets cached after the first call. Every subsequent call pays ~$0.03
+# instead of ~$1.50 for these 500 tokens. (At OpenAI pricing)
+
+
+def build_messages(user: dict, promotions: str, user_query: str) -> list[dict]:
+    # DYNAMIC CONTENT: appended per-call, after the stable prefix
+    user_context = f"""
+  Current user: {user['name']} ({user['tier']} tier, joined {user['join_date']})
+  Active promotions: {promotions}
+  User query: {user_query}
+"""
+    return [
+        {"role": "system", "content": STABLE_SYSTEM_PROMPT},  # cached
+        {"role": "user",   "content": user_context}            # not cached, changes per call
+    ]
+
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    max_tokens=1024,
+    messages=build_messages(user, promotions, user_query)
+)
+
+print(response.choices[0].message.content)
+```
+
+
+
+- stable prefix first, dynamic context last → cache reuse may be possible for an eligible prefix; actual cache hits depend on provider-specific rules
 
 ---
 
 ### What belongs in the cached prefix vs. dynamic section
 
+```text
++------------------------------+------------------------------+
+| Cached Prefix (stable)       | Dynamic Suffix (per-call)    |
++------------------------------+------------------------------+
+| System persona and role      | User name, account tier,     |
+| definition                   | preferences                  |
++------------------------------+------------------------------+
+| All product documentation    | Current timestamp and        |
+| and policies                 | session-specific data        |
++------------------------------+------------------------------+
+| Behavioural rules and        | Active promotions or         |
+| constraints                  | A/B test variants            |
++------------------------------+------------------------------+
+| Few-shot examples            | User's actual query          |
+| (if used)                    |                              |
++------------------------------+------------------------------+
+| Tool definitions             | Retrieved RAG chunks         |
+| (if stable)                  | (vary per query)             |
++------------------------------+------------------------------+
+| Long reference documents     | Conversation history         |
+| (e.g. full codebase context) | (changes every turn)         |
++------------------------------+------------------------------+
+```
+
+
+
 ---
 
 ### Caching Economics (Anthropic Claude, 500-token system prompt)
+
+```text
++----------------------+------------------------------+
+| Scenario             | Cost per call                |
++----------------------+------------------------------+
+| Uncached (500 tok)   | 500 × $3.00/M  = $0.0015     |
++----------------------+------------------------------+
+| Cached (500 tok)     | 500 × $0.30/M  = $0.00015    |
++----------------------+------------------------------+
+| Savings per call     | $0.00135 (~90% reduction)    |
++----------------------+------------------------------+
+```
+
+
 
 - At 5M calls/month → $6,750/month - saved on system prompt alone
 
@@ -795,11 +1523,11 @@ Design every prompt with this separation explicitly in mind.
 
 ## 9. Model Routing by Complexity ( Routing Architecture )
 
-*Typical savings: 70–90% cost reduction on routed-to-small-model traffic*
+*Potential savings depend on the traffic mix, model price gap, routing accuracy and fallback rate; measure end-to-end cost and quality.*
 
 - Not every query needs your most capable, most expensive model.
 - A question like *"what is your refund policy?"* does not require the reasoning depth of GPT-4o or Claude Sonnet.
-- Routing it to a smaller model cuts cost by 10–50x while delivering identical quality for that task.
+- Routing it to a smaller model can reduce cost substantially on suitable tasks, but quality is not guaranteed to be identical. Evaluate routing decisions and downstream failure/retry costs.
 
 The error most teams make is treating model selection as a deployment-time decision:
 
@@ -809,9 +1537,29 @@ The ***better architecture is routing***:
 
 - classify each request at runtime and dispatch to the appropriate tier.
 
+```text
++------------------+----------+----------+------------+
+| Model            | In $/M   | Out $/M  | Best For   |
++------------------+----------+----------+------------+
+| gpt-4o-mini      | 0.15-0.8 | 0.6-4.0  | Classify,  |
+| / haiku          |          |          | extract,   |
+|                  |          |          | FAQ, route |
++------------------+----------+----------+------------+
+| gpt-4o / sonnet  | 2.5-3.0  | 10-15    | Reasoning, |
+|                  |          |          | code,      |
+|                  |          |          | multi-step |
++------------------+----------+----------+------------+
+| o1 / opus        | 15-60    | 60-300   | Complex    |
+|                  |          |          | reasoning, |
+|                  |          |          | novel work |
++------------------+----------+----------+------------+
+```
+
+
+
 ---
 
-### The cost tiers (approximate, 2025 pricing)
+### The cost tiers (historical illustrative pricing, not current quotes)
 
 ---
 
@@ -827,6 +1575,57 @@ The ***better architecture is routing***:
 
 - classify first, dispatch to right tierrealistic production pattern
 
+```text
+import re
+from openai import OpenAI
+
+client = OpenAI()
+
+# Complexity signals that help classify requests
+SIMPLE_SIGNALS = [
+    re.compile(r"what is your (refund|cancellation|shipping) policy", re.IGNORECASE),
+    re.compile(r"how do I (reset|change|update) my password", re.IGNORECASE),
+    re.compile(r"what (are|is) your (hours|pricing|plans)", re.IGNORECASE),
+    re.compile(r"^(yes|no|thanks|ok|got it)", re.IGNORECASE),
+]
+
+COMPLEX_SIGNALS = [
+    re.compile(r"debug|error|exception|not working|broken", re.IGNORECASE),
+    re.compile(r"compare|difference between|which is better", re.IGNORECASE),
+    re.compile(r"write|generate|create|build|implement", re.IGNORECASE),
+    re.compile(r"analyze|summarize|explain in detail", re.IGNORECASE),
+]
+
+MODEL_MAP = {
+    "simple":  "gpt-4o-mini",  # ~$0.15/M input
+    "medium":  "gpt-4o",       # ~$2.50/M input
+    "complex": "gpt-4o",       # same, but with chain-of-thought prompt
+    "expert":  "o1-mini",      # only for multi-step reasoning
+}
+
+
+def classify_complexity(query: str) -> str:
+    if any(r.search(query) for r in SIMPLE_SIGNALS):
+        return "simple"
+    if any(r.search(query) for r in COMPLEX_SIGNALS):
+        return "complex"
+    return "medium"  # default
+
+
+def route(user_query: str) -> str:
+    complexity = classify_complexity(user_query)
+    model = MODEL_MAP[complexity]
+
+    response = client.chat.completions.create(
+        model=model,
+        max_tokens=1024,
+        messages=build_messages(user_query, complexity)
+    )
+    return response.choices[0].message.content
+```
+
+
+
 ---
 
 ### A real routing scenario with cost impact
@@ -834,6 +1633,22 @@ The ***better architecture is routing***:
 Imagine a support chatbot receiving 100,000 queries per month. A typical distribution:
 
 **Monthly Cost:** Flat GPT-4o vs. Routed
+
+```text
++------------------------------+------------------------------+
+| Scenario                     | Monthly Cost                 |
++------------------------------+------------------------------+
+| All 100K on GPT-4o           | ~$750/month                  |
++------------------------------+------------------------------+
+| 45K simple → gpt-4o-mini     | ~$12/month                   |
++------------------------------+------------------------------+
+| 45K medium → gpt-4o          | ~$338/month                  |
++------------------------------+------------------------------+
+| 10K complex → gpt-4o (CoT)   | ~$125/month                  |
++------------------------------+------------------------------+
+```
+
+
 
 Routed total vs flat → **$475/month vs $750/month → 37% saved**
 
@@ -864,6 +1679,29 @@ Structured output prompting - *combined with JSON mode or structured output APIs
 
 ***UNSTRUCTURED PROMPT:*** open-ended extraction → ~130 tokens of output
 
+```text
+Prompt:
+"Analyze this support ticket and tell me what you find:
+'Hi, I'm John Smith. My order #ORD-44821 hasn't arrived yet.
+It was supposed to arrive on Dec 3rd but it's now Dec 8th.
+My email is john@example.com. I need this resolved urgently.'"
+
+Typical model output:
+"This support ticket is from a customer named John Smith
+(john@example.com) who is following up on a delayed order.
+The order number is ORD-44821, which was originally expected
+to arrive on December 3rd. As of the ticket date, December
+8th, the order is 5 days overdue. The customer has explicitly
+indicated urgency, suggesting they may escalate if not
+addressed promptly. I would recommend checking the order
+status in the fulfillment system immediately and providing
+the customer with an updated ETA or initiating a trace on
+the shipment. The urgency flag suggests this should be
+treated as high priority."
+```
+
+
+
 - You needed 6 field values.
 - You got 100 words of commentary.
 - The commentary cost more than the values.
@@ -871,6 +1709,38 @@ Structured output prompting - *combined with JSON mode or structured output APIs
 ---
 
 ***STRUCTURED PROMPT:*** schema-defined extraction → ~45 tokens of output
+
+```text
+Prompt:
+"Extract the following fields from this support ticket.
+Return ONLY valid JSON. No preamble, no explanation.
+
+Schema:
+{
+  "customer_name": string,
+  "email": string,
+  "order_id": string,
+  "expected_date": "YYYY-MM-DD",
+  "ticket_date": "YYYY-MM-DD",
+  "urgency": "low" | "medium" | "high"
+}
+
+Ticket: 'Hi, I'm John Smith. My order #ORD-44821 hasn't arrived
+yet. It was supposed to arrive on Dec 3rd but it's now Dec 8th.
+My email is john@example.com. I need this resolved urgently.'"
+
+Model output:
+{
+  "customer_name": "John Smith",
+  "email": "john@example.com",
+  "order_id": "ORD-44821",
+  "expected_date": "2024-12-03",
+  "ticket_date": "2024-12-08",
+  "urgency": "high"
+}
+```
+
+
 
 ---
 
@@ -885,16 +1755,49 @@ Structured output prompting - *combined with JSON mode or structured output APIs
 ### Use JSON mode / structured output APIs
 
 - Prompt instructions alone are not a guarantee.
-- The model may still add a preamble or wrap the JSON in explanation.
+- Prompt-only instructions do not guarantee schema-conforming output. Use a provider's structured-output or JSON-schema mode where available, and still validate the returned data.
 - Use provider-level enforcement where available:
 
 ---
 
 ***PROMPT-ONLY*** (soft enforcement)
 
+```text
+// Model might still say:
+// "Sure! Here is the JSON you requested:"
+// {"field": "value"}
+// "Let me know if you need changes!"
+
+messages = [{
+  role: "user",
+  content: "Extract to JSON: " + ticket
+}]
+```
+
+
+
 ---
 
 ***JSON MODE*** (hard enforcement)
+
+```text
+from openai import OpenAI
+
+client = OpenAI()
+
+# --- Option 1: Untyped JSON object - guaranteed JSON, no schema enforcement ---
+response = client.chat.completions.create(
+    model="gpt-4o",
+    max_tokens=1024,
+    messages=[...],
+    response_format={"type": "json_object"}
+)
+
+import json
+data = json.loads(response.choices[0].message.content)
+```
+
+
 
 ---
 

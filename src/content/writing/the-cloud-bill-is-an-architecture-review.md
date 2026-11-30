@@ -2,11 +2,12 @@
 title: "The Cloud Bill Is an Architecture Review Nobody Conducted"
 description: "Infrastructure spend is the accumulated consequence of design choices, traffic patterns, operational habits and constraints. The invoice is often the first place those choices become visible together."
 pubDate: 2026-11-25
-category: "The Economics of Software"
+category: "Software Economics"
 readingTime: "6 min read"
 featured: true
 status: published
 tags: [cloud, cost, architecture, capacity, operations]
+cover: /images/writing/the-cloud-bill-is-an-architecture-review.svg
 ---
 
 A cloud invoice is not just a finance document. It is a delayed, itemised record of how a system was designed, deployed and operated.
