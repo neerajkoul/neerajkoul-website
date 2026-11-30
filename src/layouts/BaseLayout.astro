@@ -129,9 +129,9 @@ const schemaGraph = {
         if (window.goatcounter && typeof window.goatcounter.visit_count === 'function') {
           window.goatcounter.visit_count({
             append: '#site-visit-counter',
+            type: 'svg',
             path: 'TOTAL',
-            no_branding: true,
-            style: 'div { border: 0; background: transparent; color: inherit; padding: 0; margin: 0; font: inherit; } #gcvc-for { display: none; } #gcvc-by { display: none; } #gcvc-views { font-weight: 600; }'
+            no_branding: true
           });
         }
       });
