@@ -100,6 +100,30 @@ Allowed categories are defined in `src/content.config.ts`. Set `status: draft` t
 
 Add the post metadata to `src/notes.ts` and its paragraph content to `src/notes-content.ts`. Use one of the seven shared categories above. The `/posts/` index and category filters are generated from this metadata.
 
+## Importing posts and LinkedIn articles
+
+The helper `scripts/import-content.py` converts source material into this site's existing content model. It uses only the Python standard library. Run it from the project root:
+
+```bash
+# Short post: first paragraph is the title; separate paragraphs with blank lines
+python3 scripts/import-content.py post /path/to/post.txt \
+  --category "AI Systems & Infrastructure" --date 2026-12-01 --dry-run
+
+# Remove --dry-run to write src/notes.ts and src/notes-content.ts
+python3 scripts/import-content.py post /path/to/post.txt \
+  --category "AI Systems & Infrastructure" --date 2026-12-01
+
+# Long-form article: try the public LinkedIn URL
+python3 scripts/import-content.py article "https://www.linkedin.com/pulse/your-article-slug" \
+  --category "AI Systems & Infrastructure" --tags "AI, agents, software" --dry-run
+
+# If LinkedIn blocks anonymous access, save/export the article as HTML instead
+python3 scripts/import-content.py article --html-file /path/to/linkedin-article.html \
+  --category "AI Systems & Infrastructure" --tags "AI, agents, software"
+```
+
+For a text post, put the title in the first non-empty paragraph and separate body paragraphs with blank lines. For articles, the importer tries article JSON-LD and article/main HTML content; LinkedIn may require a saved HTML export if its public page cannot be fetched anonymously. Review imported HTML-derived content before publishing - extraction cannot guarantee every embedded image, caption, link, or code block is preserved. The helper refuses to overwrite an existing slug and supports `--dry-run` to preview changes. Use `--title`, `--slug`, `--date`, `--description`, `--featured`, or `--draft` to override article metadata as needed.
+
 ## Content structure
 
 - `src/pages/` - routes and page composition (`/writing/` for essays, `/posts/` for short posts)
