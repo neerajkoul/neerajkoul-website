@@ -1,4 +1,5 @@
 export const notes = [
+  { title: "The software stack is about to eat itself", category: "AI Systems & Infrastructure", slug: "the-software-stack-is-about-to-eat-itself", pubDate: "2026-12-01" },
   { title: "What If We Stopped Advertising Our Technology Stack?", category: 'Engineering Judgement', slug: 'what-if-we-stopped-advertising-our-technology', pubDate: '2026-11-30' },
   { title: "Don't Chase What Hasn't Been Built, Explore What You Haven't", category: 'Engineering Judgement', slug: 'dont-chase-what-hasnt-been-built', pubDate: '2026-11-27' },
   { title: 'The Best Engineers Are Often the Most Humble', category: 'Engineering Teams & Culture', slug: 'the-best-engineers-are-often-the-most-humble', pubDate: '2026-11-26' },
