@@ -1,4 +1,6 @@
 export const notes = [
+  { title: "Open Source Is Becoming a Dependency Liability", category: "Engineering Judgement", slug: "open-source-is-becoming-a-dependency-liability", pubDate: "2026-12-10" },
+  { title: "The Next Generation of Software Engineers Won't Be Defined by How Much Code They Write", category: "AI Systems & Infrastructure", slug: "the-next-generation-of-software-engineers-wont-be-defined-by-how-much-code-they-write", pubDate: "2026-12-09" },
   { title: "The software stack is about to eat itself", category: "AI Systems & Infrastructure", slug: "the-software-stack-is-about-to-eat-itself", pubDate: "2026-12-01" },
   { title: "What If We Stopped Advertising Our Technology Stack?", category: 'Engineering Judgement', slug: 'what-if-we-stopped-advertising-our-technology', pubDate: '2026-11-30' },
   { title: "Don't Chase What Hasn't Been Built, Explore What You Haven't", category: 'Engineering Judgement', slug: 'dont-chase-what-hasnt-been-built', pubDate: '2026-11-27' },
