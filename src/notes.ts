@@ -1,4 +1,6 @@
 export const notes = [
+  { title: "Proximity to Power vs Proximity to the Problem", category: "Engineering Teams & Culture", slug: "proximity-to-power-vs-proximity-to-the-problem", pubDate: "2026-12-24" },
+  { title: "Is AI a reflection of the person interacting with it?", category: "Engineering Judgement", slug: "is-ai-a-reflection-of-the-person-interacting-with-it", pubDate: "2026-12-20" },
   { title: "Open Source Is Becoming a Dependency Liability", category: "Engineering Judgement", slug: "open-source-is-becoming-a-dependency-liability", pubDate: "2026-12-10" },
   { title: "The Next Generation of Software Engineers Won't Be Defined by How Much Code They Write", category: "AI Systems & Infrastructure", slug: "the-next-generation-of-software-engineers-wont-be-defined-by-how-much-code-they-write", pubDate: "2026-12-09" },
   { title: "The software stack is about to eat itself", category: "AI Systems & Infrastructure", slug: "the-software-stack-is-about-to-eat-itself", pubDate: "2026-12-01" },
